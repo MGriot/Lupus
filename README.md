@@ -25,7 +25,7 @@
 The complete guide, in English and Italian, is [docs/index.html](docs/index.html): download the repository and open it in a browser.
 
 ### Install
-The apps are not in the repository: you build them (see [Development](#development)) and find them in `dist/`.
+Download the apps from [Releases](https://github.com/MGriot/Lupus/releases/latest), or build them yourself (see [Development](#development)): they end up in `dist/`.
 
 - **Windows:** open `Lupus.exe` and keep the black window open. Choose **Allow** when Windows asks about network access. The file is unsigned: *More info*, then *Run anyway*.
 - **Android 8 or newer:** copy `Lupus.apk` to the phone, open it and allow the installation. Updates install over the old version.
@@ -85,7 +85,7 @@ The APK is signed with the debug key of the computer that builds it: fine for in
 La guida completa, in italiano e inglese, è [docs/index.html](docs/index.html): scarica la repository e aprila nel browser.
 
 ### Installare
-Le app non sono nella repository: si creano con i comandi in [Sviluppo](#sviluppo) e si trovano in `dist/`.
+Scarica le app dalle [Release](https://github.com/MGriot/Lupus/releases/latest), oppure creale con i comandi in [Sviluppo](#sviluppo): finiscono in `dist/`.
 
 - **Windows:** apri `Lupus.exe` e lascia aperta la finestra nera. Se Windows chiede l'accesso alla rete, scegli **Consenti**. Il file non è firmato: *Ulteriori informazioni*, poi *Esegui comunque*.
 - **Android 8 o più recente:** copia `Lupus.apk` sul telefono, aprilo e consenti l'installazione. Gli aggiornamenti si installano sopra la versione vecchia.
