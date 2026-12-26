@@ -7,7 +7,7 @@ import en from '../web/js/lang/en.js';
 import { icon, scene } from '../web/js/icons.js';
 import { ARTIFACTS, CALLS, NIGHT, NIGHT_IDS } from '../web/js/night-rules.js';
 import { RULES, maxPlayersFor, minFor, presetsFor, spanOf } from '../web/js/presets.js';
-import { EVENTS, ROLES, ROLE_IDS, TURNS } from '../web/js/rules.js';
+import { EVENTS, ROLES, ROLE_IDS, TURNS, wolvesFor } from '../web/js/rules.js';
 import { THEMES } from '../web/js/score.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -28,6 +28,11 @@ function build(x, L) {
     return table([t('Partita', 'Match'), t('Giocatori', 'Players'), t('Difficoltà', 'Difficulty')], [...found.values()].map((p) => [esc(x.presets.names[p.id]), span(rules, p.id), esc(x.presets['level' + p.level])]));
   };
   const when = { night: t('Notte', 'Night'), day: t('Giorno', 'Day'), postvote: t('Dopo il voto', 'After the vote'), dusk: t('Tramonto', 'Dusk'), dawn: t('Alba', 'Dawn') };
+  const wolves = () => {
+    const rows = [];
+    for (let n = minFor('classic'); n <= maxPlayersFor('classic'); n++) if (rows.at(-1)?.w === wolvesFor(n)) rows.at(-1).to = n; else rows.push({ from: n, to: n, w: wolvesFor(n) });
+    return rows.map((r) => [`${r.from}–${r.to}`, r.w]);
+  };
   const code = (s) => `<pre><code>${esc(s)}</code></pre>`;
 
   const parts = [
@@ -46,7 +51,7 @@ function build(x, L) {
       ])}
       <h3>${t('Una partita nella tana, dall\'inizio', 'A den match, from the start')}</h3>
       ${list([t('Tocca <b>Apri una tana</b>, scrivi il tuo nome e scegli chi racconta.', 'Tap <b>Open a den</b>, type your name and choose who tells the story.'), t('Gli altri inquadrano il QR, oppure scrivono l\'indirizzo e il codice di quattro lettere.', 'The others scan the QR code, or type the address and the four-letter code.'), t('Se siete pochi, aggiungi fino a 7 bot.', 'If you are few, add up to 7 bots.'), t('Scegli le regole, una partita pronta e come si vota. Poi <b>Comincia</b>.', 'Choose the rules, a ready-made match and how to vote. Then <b>Start</b>.'), t('A fine partita si torna tutti alla tana, pronti per la prossima.', 'After the match everybody goes back to the den, ready for the next one.')], 'ol')}
-      <div class="shots">${shot('matches', t('Partite pronte per il vostro numero', 'Ready-made matches for your number'))}${shot('card', t('La carta segreta', 'The secret card'))}${shot('night', t('La notte, un turno alla volta', 'The night, one turn at a time'))}${shot('day', t('La discussione', 'The discussion'))}${shot('vote', t('Il voto', 'The vote'))}</div>`],
+      <div class="shots">${shot('card', t('La carta segreta', 'The secret card'))}${shot('night', t('La notte, un turno alla volta', 'The night, one turn at a time'))}${shot('day', t('La discussione', 'The discussion'))}${shot('vote', t('Il voto', 'The vote'))}</div>`],
 
     ['connect', t('Collegare gli altri', 'Connect the others'), `
       ${table([t('Collegamento', 'Connection'), t('Cosa fare', 'What to do')], [
@@ -76,7 +81,16 @@ function build(x, L) {
     ['roles', t('I ruoli', 'The roles'), `<h3>${esc(x.setup.classic)}, ${esc(x.setup.twisted).toLowerCase()}</h3>${roles(ROLE_IDS, ROLES)}<h3>${esc(x.setup.one)}</h3>${roles(NIGHT_IDS, NIGHT)}`],
 
     ['matches', t('Partite pronte', 'Ready-made matches'), `
-      <p>${t('L\'app propone solo le partite adatte a quanti siete. <b>Personalizzata</b> parte da quella scelta e lascia cambiare i ruoli uno per uno.', 'The app only offers matches that fit how many you are. <b>Custom</b> starts from the chosen one and lets you change the roles one by one.')}</p>
+      <p>${t('L\'app propone solo le partite adatte a quanti siete.', 'The app only offers matches that fit how many you are.')}</p>
+      ${list([
+        t(`<b>${esc(x.presets.custom)}:</b> scegli tra tutti i ruoli delle regole in corso. Nelle classiche e con sorprese i paesani si aggiustano da soli. L'app ferma solo le partite impossibili: totale sbagliato, nessun lupo o troppi lupi. Il resto è un consiglio, e puoi ignorarlo.`, `<b>${esc(x.presets.custom)}:</b> choose among all the roles of the current rules. In classic and with surprises the villagers adjust by themselves. The app only stops impossible matches: wrong total, no wolf or too many wolves. The rest is advice, and you may ignore it.`),
+        t(`<b>${esc(x.presets.names.mix)}:</b> pesca ogni volta ruoli diversi, ma equilibrati.`, `<b>${esc(x.presets.names.mix)}:</b> draws different roles every time, but balanced ones.`),
+      ])}
+      <div class="shots">${shot('matches', t('Partite pronte per il vostro numero', 'Ready-made matches for your number'))}${shot('custom', t('Personalizzata: i ruoli divisi per squadra', 'Custom: the roles grouped by team'))}</div>
+      <h3>${t('Quanti lupi', 'How many wolves')}</h3>
+      <p>${t('Vale per le classiche e con sorprese. Da 8 a 18 giocatori il numero è quello dei <i>Lupi mannari di Miller\'s Hollow</i>. Il lupo solo in 6 o 7 è come in <i>Ultimate Werewolf</i>. Per 4 o 5 giocatori e oltre i 18 non ci sono tabelle: abbiamo deciso noi.', 'For classic and with surprises. From 8 to 18 players the number is the one of <i>The Werewolves of Miller\'s Hollow</i>. The single wolf for 6 or 7 is as in <i>Ultimate Werewolf</i>. There are no tables for 4 or 5 players or beyond 18: those are our own choice.')}</p>
+      ${table([t('Giocatori', 'Players'), t('Lupi', 'Wolves')], wolves())}
+      <p>${t(`<b>${esc(x.presets.names.pack)}</b> ne mette uno in più, ed è segnata come difficile. Se siete meno di 8, <i>Una notte</i> è pensata proprio per i gruppi piccoli.`, `<b>${esc(x.presets.names.pack)}</b> adds one more, and is marked as hard. If you are fewer than 8, <i>One night</i> is made for small groups.`)}</p>
       ${RULES.map((r) => `<h3>${esc(x.setup[r])}</h3>${matches(r)}`).join('')}`],
 
     ['settings', t('Impostazioni, musica e suoni', 'Settings, music and sounds'), `
@@ -92,6 +106,7 @@ function build(x, L) {
         [t('Menu e tana', 'Menu and den'), t('Arpa accanto al fuoco, valzer da locanda', 'Harp by the fire, a waltz at the inn')],
         [t('Lupi', 'Wolves'), t('Tamburi, archi bassi e ringhi', 'Drums, low strings and growls')],
         [t('Guardia', 'Guard'), t('Marcia lenta con il corno', 'A slow march with a horn')],
+        [t('Strega', 'Witch'), t('Dispettosa, a passi di gatto', 'Mischievous, on cat\'s feet')],
         [t('Veggente', 'Seer'), t('Campanelli e stelle', 'Chimes and stars')],
         [t('Medium', 'Medium'), t('Voci lontane e vento', 'Distant voices and wind')],
         [t('Cupido', 'Cupid'), t('Arpa e flauto', 'Harp and flute')],

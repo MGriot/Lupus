@@ -17,7 +17,7 @@
 
 - **3 to 24 players**, with up to 7 bots if you are few.
 - **Three sets of rules:** *Classic* (4-24, with 14 roles), *With surprises* (8-24, with 16 sudden events) and *One night* (3-10, with 25 roles and cards that change hands).
-- **Ready-made matches** for every number of players, or a custom one.
+- **Ready-made matches** for every number of players, one that draws balanced random roles, or a custom one with any role you like.
 - **No Internet:** same Wi-Fi, hotspot or Bluetooth tethering.
 - **Five languages** (English, Italian, Spanish, French, German), and everybody picks their own in the same match.
 - **Narrating voice, 21 themes and sounds** that take turns, one mood for every moment and every call of the night.
@@ -77,7 +77,7 @@ The APK is signed with the debug key of the computer that builds it: fine for in
 
 - **Da 3 a 24 giocatori**, con un massimo di 7 bot se siete pochi.
 - **Tre regolamenti:** *Classiche* (4-24, con 14 ruoli), *Con sorprese* (8-24, con 16 eventi improvvisi) e *Una notte* (3-10, con 25 ruoli e carte che si scambiano).
-- **Partite pronte** per ogni numero di giocatori, oppure una personalizzata.
+- **Partite pronte** per ogni numero di giocatori, una che pesca ruoli a caso ma equilibrati, oppure una personalizzata con tutti i ruoli che vuoi.
 - **Senza Internet:** stesso Wi-Fi, hotspot o tethering Bluetooth.
 - **Cinque lingue** (italiano, inglese, spagnolo, francese, tedesco), e nella stessa partita ognuno sceglie la sua.
 - **Voce che racconta, 21 temi musicali e suoni** che si alternano, con un'atmosfera per ogni momento e per ogni turno della notte.
