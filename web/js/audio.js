@@ -1,5 +1,5 @@
 // Voice, music, effects and vibration of this device: what is on, how loud, and when. How it sounds is in score.js.
-import { lang, LOCALES } from './i18n.js';
+import { lang, LOCALES, t } from './i18n.js';
 import { EFFECTS, MUSIC, THEMES, band, mixer } from './score.js';
 
 // ---------- what this device wants to hear ----------
@@ -30,8 +30,19 @@ export const onVoice = (fn) => { onState = fn; synth?.addEventListener?.('voices
 const state = (x) => { if (voiceState !== x) { voiceState = x; onState(); } };
 
 /** Voices for the current language, those that work without Internet first. */
-export const voices = () => (native() || !synth ? [] : synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang())))
+export const voices = () => (native() ? phoneVoices() : synth?.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang())) ?? [])
   .sort((a, b) => b.localService - a.localService || (b.lang.replace('_', '-') === LOCALES[lang()]) - (a.lang.replace('_', '-') === LOCALES[lang()]));
+
+/** Android names its voices "it-it-x-itb-local": here they get a number, the same for the online twin of a voice. */
+function phoneVoices() {
+  const all = JSON.parse(native().voices(LOCALES[lang()])).filter((v) => !v.name.endsWith('-language')), numbers = {}; // "-language" is the automatic voice again
+  all.sort((a, b) => b.home - a.home || a.place.localeCompare(b.place) || a.name.localeCompare(b.name));
+  const abroad = all.some((v) => v.place !== all[0].place);
+  return all.map((v) => {
+    const n = numbers[v.name.replace(/-(local|network)$/, '')] ??= Object.keys(numbers).length + 1;
+    return { ...v, label: [t('settings.voiceNumber', { n }), abroad && v.place, !v.localService && t('settings.online')].filter(Boolean).join(' · '), lang: v.home ? LOCALES[lang()] : '' };
+  });
+}
 
 export function hush() {
   saying = blocked = null;
@@ -43,7 +54,7 @@ export function speak(text, always = false) {
   if (!(prefs.voice || always) || !text) return;
   talkingUntil = Date.now() + 900 + text.length * 75;
   level();
-  if (native()) { state(native().speak(text, LOCALES[lang()], prefs.voiceVol)); return; }
+  if (native()) { state(native().speak(text, LOCALES[lang()], prefs.voiceVol, prefs.voices[lang()] ?? '')); return; }
   if (!synth) { state('none'); return; }
   if (synth.speaking || synth.pending) synth.cancel();
   const say = (voice, retry) => {

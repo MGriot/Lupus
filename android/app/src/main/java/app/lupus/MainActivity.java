@@ -18,6 +18,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -30,6 +32,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -38,7 +41,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
 import java.security.SecureRandom;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.MissingResourceException;
+import java.util.Set;
 
 /** Shows the game page and runs the server the other devices connect to. */
 public class MainActivity extends Activity {
@@ -49,6 +55,8 @@ public class MainActivity extends Activity {
     private TextToSpeech voice;
     private volatile boolean voiceReady, voiceFailed;
     private volatile Runnable waiting; // asked before the voice engine had started
+    private volatile Runnable plain; // says the current text again with the usual voice, if the chosen one fails
+    private volatile int said;
     private WifiManager.LocalOnlyHotspotReservation hotspot;
     private String home;
 
@@ -66,7 +74,19 @@ public class MainActivity extends Activity {
             voiceFailed = !voiceReady;
             Runnable late = waiting;
             waiting = null;
-            if (voiceReady && late != null) late.run();
+            if (!voiceReady) return;
+            voice.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { }
+                @Override public void onDone(String id) { }
+                @SuppressWarnings("deprecation")
+                @Override
+                public void onError(String id) { // e.g. an online voice without Internet
+                    Runnable again = plain;
+                    if (again != null && id.equals("story" + said)) again.run();
+                }
+            });
+            if (late != null) late.run();
+            if (web != null) try { tell(new JSONObject().put("t", "voices")); } catch (JSONException e) { throw new IllegalStateException(e); }
         });
 
         root = new FrameLayout(this);
@@ -186,15 +206,41 @@ public class MainActivity extends Activity {
     private final class Bridge {
         /** Returns what the settings show: "ok", "none" (no voice for this language), "failed", or "idle" while starting. */
         @JavascriptInterface
-        public String speak(String text, String lang, float volume) {
+        public String speak(String text, String lang, float volume, String name) {
             if (voiceFailed) return "none";
-            if (!voiceReady) { waiting = () -> speak(text, lang, volume); return "idle"; }
+            if (!voiceReady) { waiting = () -> speak(text, lang, volume, name); return "idle"; }
             if (voice.setLanguage(Locale.forLanguageTag(lang)) < TextToSpeech.LANG_AVAILABLE) return "none";
+            Voice chosen = null;
+            for (Voice v : installed()) if (v.getName().equals(name)) chosen = v;
+            plain = chosen != null && voice.setVoice(chosen) == TextToSpeech.SUCCESS ? () -> speak(text, lang, volume, "") : null;
             Bundle how = new Bundle();
             how.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume);
-            return voice.speak(text, TextToSpeech.QUEUE_FLUSH, how, "story") == TextToSpeech.SUCCESS ? "ok" : "failed";
+            return voice.speak(text, TextToSpeech.QUEUE_FLUSH, how, "story" + ++said) == TextToSpeech.SUCCESS ? "ok" : "failed";
         }
-        @JavascriptInterface public void stop() { waiting = null; if (voiceReady) voice.stop(); }
+        /** The voices for a language, as a JSON list; empty while the engine is starting. */
+        @JavascriptInterface
+        public String voices(String lang) {
+            JSONArray out = new JSONArray();
+            Locale mine = Locale.forLanguageTag(lang);
+            for (Voice v : installed()) {
+                try {
+                    Locale at = v.getLocale();
+                    if (!at.getISO3Language().equals(mine.getISO3Language())) continue; // some engines say "ita", others "it"
+                    out.put(new JSONObject().put("name", v.getName()).put("place", at.getDisplayCountry(mine)).put("home", at.getDisplayCountry(mine).equals(mine.getDisplayCountry(mine))).put("localService", !v.isNetworkConnectionRequired()));
+                } catch (JSONException | MissingResourceException ignored) { /* a voice without a proper language */ }
+            }
+            return out.toString();
+        }
+        private Set<Voice> installed() {
+            Set<Voice> out = new HashSet<>();
+            if (!voiceReady) return out;
+            try {
+                Set<Voice> all = voice.getVoices();
+                if (all != null) for (Voice v : all) if (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) out.add(v);
+            } catch (RuntimeException ignored) { /* some engines fail here: the usual voice still works */ }
+            return out;
+        }
+        @JavascriptInterface public void stop() { waiting = plain = null; if (voiceReady) voice.stop(); }
         @JavascriptInterface public void startHotspot() { runOnUiThread(MainActivity.this::askHotspot); }
         @JavascriptInterface public void exit() { runOnUiThread(MainActivity.this::finish); }
 

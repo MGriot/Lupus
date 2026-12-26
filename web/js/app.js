@@ -519,7 +519,7 @@ const sheets = {
       <h3>${T('settings.lang')}</h3>${langRow()}
       <h3>${T('settings.sound')}</h3>
       ${onOff('voice', T('settings.voice'), T('settings.voiceText'), `${volume('voiceVol', t('settings.voice'))}
-        ${list.length > 1 ? `<label class="field"><span>${T('settings.voiceName')}</span><select data-in="voiceName"><option value="">${T('settings.auto')}</option>${list.map((v) => `<option ${prefs.voices[lang()] === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>` : ''}
+        ${list.length > 1 ? `<label class="field"><span>${T('settings.voiceName')}</span><select data-in="voiceName"><option value="">${T('settings.auto')}</option>${list.map((v) => `<option value="${esc(v.name)}" ${prefs.voices[lang()] === v.name ? 'selected' : ''}>${esc(v.label ?? v.name)}</option>`).join('')}</select></label>` : ''}
         ${btn('testVoice', T('settings.test'))}${said ? `<p class="${said === 'ok' ? 'dim' : 'error'}" role="status">${T('settings.' + said)}</p>` : ''}`)}
       ${onOff('music', T('settings.music'), T('settings.musicText'), volume('musicVol', t('settings.music')))}
       ${onOff('effects', T('settings.effects'), T('settings.effectsText'), volume('effectsVol', t('settings.effects')))}
