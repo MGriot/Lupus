@@ -4,8 +4,9 @@ const nameToId = (g, name) => g.s.players.find((x) => x.name === name)?.id;
 
 /** What this player has learned for certain: ids of wolves and of innocents. */
 function facts(g, x) {
-  const bad = new Set(), good = new Set([x.id]);
+  const bad = new Set(), good = new Set([x.id, ...g.alive.filter((o) => g.s.shown[o.id] === 'prince').map((o) => o.id)]);
   for (const { k, p } of g.s.journal[x.id] ?? []) {
+    if (k === 'masons' || k === 'minion') p.names.forEach((name) => good.add(nameToId(g, name))); // people on my side
     const id = p.name && nameToId(g, p.name);
     if (!id) continue;
     if (k === 'seen' || k === 'sniffed') (p.role === 'wolf' ? bad : good).add(id);
@@ -20,10 +21,13 @@ function facts(g, x) {
  * `intuition` stands in for the tells people read at the table: without it wolves win almost every
  * bot game. It only tilts the guess; the bot never learns a role from it.
  */
-export const tuning = { intuition: 0.4 };
+export const tuning = { intuition: 0.3 };
+/** The minion plays for the pack too, but only knows the wolves of the first night. */
+const wolfish = (x) => x.role === 'wolf' || x.role === 'minion';
+const isFriend = (g, x, id) => (x.role === 'wolf' ? g.p(id).role === 'wolf' : facts(g, x).good.has(id));
 function suspicion(g, x, id) {
   const mine = (g.s.sus[x.id] ??= {});
-  mine[id] ??= g.rng() + (x.role !== 'wolf' && g.p(id).role === 'wolf' ? tuning.intuition : 0);
+  mine[id] ??= g.rng() + (!wolfish(x) && g.p(id).role === 'wolf' ? tuning.intuition : 0);
   return mine[id];
 }
 
@@ -40,8 +44,9 @@ function mostSuspect(g, x, ids) {
 function accuse(g, x) {
   const ids = g.alive.map((o) => o.id).filter((id) => id !== x.id);
   const known = ids.filter((id) => facts(g, x).bad.has(id));
-  if (x.role === 'wolf') {
-    return g.rng() < 0.2 ? { a: 'accuse', to: g.pick(ids.filter((id) => g.p(id).role !== 'wolf')) } : null;
+  if (wolfish(x)) {
+    const prey = ids.filter((id) => !isFriend(g, x, id));
+    return prey.length && g.rng() < 0.2 ? { a: 'accuse', to: g.pick(prey) } : null;
   }
   if (known.length) return g.rng() < 0.85 ? { a: 'accuse', to: g.pick(known) } : null;
   return g.rng() < 0.08 ? { a: 'accuse', to: mostSuspect(g, x, ids) } : null;
@@ -52,8 +57,8 @@ function chooseVote(g, x) {
   const ids = v.candidates.filter((id) => id !== x.id);
   if (!ids.length) return null;
   const crowd = v.secret || g.s.ballot !== 'open' ? [] : g.top(Object.values(v.votes).filter((id) => ids.includes(id)), 1);
-  if (x.role === 'wolf') {
-    const prey = ids.filter((id) => g.p(id).role !== 'wolf');
+  if (wolfish(x)) {
+    const prey = ids.filter((id) => !isFriend(g, x, id) && g.s.shown[id] !== 'prince');
     if (crowd.length && (prey.includes(crowd[0]) || g.rng() < 0.25)) return crowd[0]; // sometimes betrays the pack to blend in
     return g.pick(prey.length ? prey : ids);
   }
@@ -70,7 +75,7 @@ export function botAct(g, x) {
   const one = (id) => (id ? { a: 'pick', t: [id] } : null);
   if (s.phase === 'deal') return { a: 'ack' };
   if (s.phase === 'vengeance' && s.accused === x.id) {
-    return one(mostSuspect(g, x, g.alive.map((o) => o.id).filter((id) => x.role !== 'wolf' || g.p(id).role !== 'wolf')));
+    return one(mostSuspect(g, x, g.alive.map((o) => o.id).filter((id) => !wolfish(x) || !isFriend(g, x, id))));
   }
   if (!x.alive) return null;
   switch (s.phase) {
@@ -82,6 +87,12 @@ export function botAct(g, x) {
         const mates = Object.entries(s.night.picks).filter(([id]) => g.p(id).role === 'wolf').map(([, p]) => p);
         const t = [...new Set([...mates.flatMap((p) => p.t), ...g.shuffle(task.targets)])].slice(0, task.n);
         return { a: 'pick', t, bite: mates.length ? mates[0].bite : g.rng() < 0.5, sniff: g.pick(task.targets) };
+      }
+      if (task.kind === 'brew') {
+        const prey = g.preyNow() ?? [], known = task.targets.filter((id) => facts(g, x).bad.has(id));
+        if (task.heal && prey.length && (prey.includes(x.id) || g.rng() < 0.6)) return { a: 'pick', t: [], heal: true };
+        if (known.length) return one(g.pick(known));
+        return task.targets.length && s.round > 2 && g.rng() < 0.3 ? one(mostSuspect(g, x, task.targets)) : null;
       }
       if (task.kind === 'suspect') return one(mostSuspect(g, x, task.targets));
       if (task.kind === 'link') return { a: 'pick', t: g.shuffle(task.targets).slice(0, 2) };

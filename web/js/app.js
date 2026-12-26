@@ -2,9 +2,9 @@
 import { Game } from './engine.js';
 import { OneNight } from './night.js';
 import { ARTIFACTS, CALLS, CENTER, NIGHT, NIGHT_IDS } from './night-rules.js';
-import { RULES, customFrom, maxPlayersFor, minFor, presetsFor, resolve, roleIds, spanOf } from './presets.js';
+import { RULES, customFrom, fit, maxOf, maxPlayersFor, minFor, presetsFor, resolve, roleIds, rolesToDeal, spanOf, tweak } from './presets.js';
 import { Room, cleanName, randomId } from './room.js';
-import { BALLOTS, EVENTS, ROLES, ROLE_IDS, TURNS, limits, maxFor } from './rules.js';
+import { BALLOTS, EVENTS, ROLES, ROLE_IDS, TURNS } from './rules.js';
 import { detectLang, find, lang, languages, setLang, storyText, t } from './i18n.js';
 import { canVibrate, hush, music, musicBeat, onVoice, play, prefs, setPref, signal, speak, unlock, voices, voiceState } from './audio.js';
 import { momentOf, soundFor } from './score.js';
@@ -119,22 +119,28 @@ const chips = (counts) => `<span class="chips">${Object.entries(counts).filter((
 const chipRow = (list) => `<span class="chips">${list.map((r) => `<i class="${teamOf(r)}">${icon(r)}${roleName(r)}</i>`).join('')}</span>`;
 const people = (a, b) => (a === b ? T('rules.exactly', { n: a }) : T('rules.people', { a, b }));
 const forHowMany = (rules, id) => { const s = spanOf(rules, id), [a, b] = s[s.length - 1]; return [...s.slice(0, -1).map(([x, y]) => (x === y ? x : `${x}–${y}`)), people(a, b)].join(', '); };
+/** The special roles of a match at a glance; the full list opens with a tap. */
+const glance = (counts) => `<span class="glance">${Object.keys(counts).filter((r) => counts[r] && !['villager', 'nVillager'].includes(r)).map((r) => `<i class="${teamOf(r)}">${icon(r)}</i>`).join('')}</span>`;
+const randomText = (p) => T(p.draw === 'mix' ? 'presets.mixText' : 'presets.random');
 const level = (p) => `<i class="level l${p.level}">${T('presets.level' + p.level)}</i>`;
 /** Ready-made matches for this many players, plus the hand-made one. */
 function matchPicker(rules, n, plan, minutes) {
-  const item = (id, sub, more = '') => `<button class="choice ${plan.preset === id ? 'on' : ''}" aria-pressed="${plan.preset === id}" data-do="preset" data-x="${id}"><b>${presetName(id)}</b><span>${sub}</span>${plan.preset === id ? more : ''}</button>`;
-  return `<h2>${T('rules.matches', { n })}</h2><p class="dim">${T('setup.' + rules)} · ${people(minFor(rules), maxPlayersFor(rules))}</p><div class="presets">${plan.presets.map((p) => item(p.id, `${level(p)} ${forHowMany(rules, p.id)}`, p.draw ? `<span>${T('presets.random')}</span>` : chips(p.roles))).join('')}${item('custom', T('presets.customText'))}</div>
-    ${plan.preset === 'custom' ? roleEditor(rules, plan, n) : ''}
+  const item = (id, sub, more = '', less = '') => `<button class="choice ${plan.preset === id ? 'on' : ''}" aria-pressed="${plan.preset === id}" data-do="preset" data-x="${id}"><b>${presetName(id)}</b><span>${sub}</span>${plan.preset === id ? more : less}</button>`;
+  return `<h2>${T('rules.matches', { n })}</h2><p class="dim">${T('setup.' + rules)} · ${people(minFor(rules), maxPlayersFor(rules))}</p><div class="presets">${item('custom', T('presets.customText'))}${plan.preset === 'custom' ? roleEditor(rules, plan, n) : ''}
+    ${plan.presets.map((p) => item(p.id, `${level(p)} ${forHowMany(rules, p.id)}`, ...(p.draw ? [`<span>${randomText(p)}</span>`] : [chips(p.roles), glance(p.roles)]))).join('')}</div>
     ${rules === 'one' ? stepper('talkTime', minutes, T('presets.minutes')) : ''}`;
 }
 const ballotPicker = (now) => `<h2>${T('ballot.title')}</h2><div class="trio">${BALLOTS.map((b) => choice('ballot', b, now === b, T('ballot.' + b), T(`ballot.${b}Text`))).join('')}</div>`;
+/** Every role of these rules, team by team. Only an impossible match is refused: the rest is advice. */
 function roleEditor(rules, plan, n) {
-  const one = rules === 'one', ids = roleIds(rules), counts = plan.roles, total = ids.reduce((a, r) => a + counts[r], 0), l = limits(n);
-  return `<p>${one ? T('one.cards', { n: total, m: n + CENTER }) : `${T('roleSetup.assigned', { n: total, m: n })}<br><small class="dim">${T('roleSetup.limits', { a: l.wolfMin, b: l.wolfMax, c: l.neutralMax })}</small>`}</p>
-    ${plan.problems.length ? `<p class="error" role="alert">${T('roleSetup.problems.' + plan.problems[0])}</p>` : ''}
-    <div class="list">${ids.map((r) => `<div class="row line">${icon(r)}<span class="grow"><b>${roleName(r)}</b><small>${T(`role.${r}.short`)}</small></span>
+  const one = rules === 'one', ids = roleIds(rules), counts = plan.roles, total = ids.reduce((a, r) => a + counts[r], 0), bad = plan.problems[0];
+  const row = (r) => `<div class="row line ${counts[r] ? 'in' : ''}">${icon(r)}<span class="grow"><b>${roleName(r)}</b><small>${T(`role.${r}.short`)}</small></span>
       <button class="round" data-do="setRole" data-x="${r}:-1" aria-label="${T('roleSetup.less')}: ${roleName(r)}" ${counts[r] <= 0 ? 'disabled' : ''}>−</button><b class="num">${counts[r]}</b>
-      <button class="round" data-do="setRole" data-x="${r}:1" aria-label="${T('roleSetup.more')}: ${roleName(r)}" ${counts[r] >= (one ? NIGHT[r].max : maxFor(r, n)) ? 'disabled' : ''}>+</button></div>`).join('')}</div>`;
+      <button class="round" data-do="setRole" data-x="${r}:1" aria-label="${T('roleSetup.more')}: ${roleName(r)}" ${counts[r] >= maxOf(rules, r, n) ? 'disabled' : ''}>+</button></div>`;
+  return `<div class="editor"><div class="tally ${bad ? 'bad' : ''}"><b>${one ? T('one.cards', { n: total, m: n + CENTER }) : T('roleSetup.assigned', { n: total, m: n })}</b>${bad ? `<span role="alert">${T('roleSetup.problems.' + bad)}</span>` : ''}</div>
+    ${plan.advice.length ? note(`<h3>${T('roleSetup.advice')}</h3>${plan.advice.map((x) => `<p>${T('roleSetup.tips.' + x.k, x.p)}</p>`).join('')}`, 'event') : ''}
+    <p class="dim"><small>${T('roleSetup.filler')}</small></p>
+    ${[...new Set(ids.map(teamOf))].map((team) => `<h4 class="${team}">${T('teams.' + team)}</h4>${ids.filter((r) => teamOf(r) === team).map(row).join('')}`).join('')}</div>`;
 }
 
 // ---------- lobby ----------
@@ -175,6 +181,16 @@ const claims = (v) => (v.claims?.length ? `<ul class="claims">${v.claims.map((c)
 const ranking = (v) => (!v.result ? '' : !v.result.enough ? note(T('vote.notEnough')) : !v.result.rank ? note(T('vote.hidden'))
   : v.result.rank.length ? `<h3>${T('vote.ranking')}</h3><ol class="rank">${v.result.rank.map((r) => `<li><span class="grow"><b>${esc(nameOf(v, r.id))}</b>${v.result.votes ? `<small>← ${Object.keys(v.result.votes).filter((id) => v.result.votes[id] === r.id).map((id) => esc(nameOf(v, id))).join(', ')}</small>` : ''}</span><span>${r.n === 1 ? T('vote.one') : T('vote.n', { n: r.n })}</span></li>`).join('')}</ol>` : '');
 
+/** What the minion and the masons learn with their card. */
+const knows = (list) => list.filter((n) => ['minion', 'masons', 'masonAlone'].includes(n.k)).map((n) => `<p><b>${T('news.' + n.k, n.p)}</b></p>`).join('');
+/** The witch: heal the prey, or poison somebody. */
+function potionPart(v) {
+  const k = v.task, on = !!v.pick?.heal, names = k.prey?.map((id) => nameOf(v, id));
+  const heal = !k.heal ? '' : k.prey && !k.prey.length ? note(T('task.noPrey'), 'private')
+    : `${k.prey ? note(T('task.attacked', { names }), 'private') : ''}<button class="btn ${on ? 'on' : ''}" aria-pressed="${on}" data-do="heal">${k.prey ? T('task.heal', { names }) : T('task.healBlind')}</button>`;
+  return `${heal}${k.targets.length ? `<h3>${T('task.poison')}</h3>${cards(v, { can: k.targets, only: k.targets, picked: v.pick?.t ?? [] })}` : ''}`;
+}
+
 const pickAct = (t, extra = {}) => ({ a: 'pick', t, ...extra });
 
 /** Den: whose call it is, and what comes next. */
@@ -187,8 +203,12 @@ const answerOf = (v) => (v.pick?.answer ? note(`<p class="lead">${T('news.' + v.
 
 /** What the player can do at night. */
 function nightPart(v) {
-  const k = v.task, me = v.me;
+  const me = v.me;
   if (!me.alive) return turns(v) + note(T('task.out'));
+  return newsList((me.news ?? []).filter((n) => n.k === 'promoted')) + nightTask(v);
+}
+function nightTask(v) {
+  const k = v.task, me = v.me;
   const p = v.pick, picked = p?.t ?? [], pack = me.pack.map((id) => nameOf(v, id));
   const event = v.packEvent ? note(`<h3>${T('ev.' + v.packEvent + '.name')}</h3><p>${T('ev.' + v.packEvent + '.text')}</p>`, 'event') : '';
   const offer = v.offer ? note(`<h3>${T('ev.traitor.name')}</h3><p>${v.offer.yes === null ? T('task.offer') : T(v.offer.yes ? 'task.offerYes' : 'task.offerNo')}</p><div class="two">${btn('offer', T('task.yes'), { x: '1', cls: v.offer.yes === true ? 'on' : '' })}${btn('offer', T('task.no'), { cls: v.offer.yes === false ? 'on' : '' })}</div>`, 'event') : '';
@@ -201,6 +221,7 @@ function nightPart(v) {
   if (k.kind === 'wait') return mine + offer;
   if (k.kind === 'idle') return `${mine}${event}<h2>${T('task.idle')}</h2><p>${T('task.idle_' + k.why)}</p>${pack.length ? `<p class="dim">${T('task.pack', { names: pack })}</p>` : ''}${cards(v, { only: v.players.filter((x) => x.alive).map((x) => x.id) })}`;
   if (!k.targets) return `<h2>${T('task.sleep')}</h2>`;
+  if (k.kind === 'brew') return `${mine}${offer}<h2>${T('task.brew')}</h2><p class="dim">${T('task.brewHelp')}</p>${potionPart(v)}`;
   const sniffing = k.sniff && A.mode === 'sniff';
   const marks = {};
   for (const [w, q] of Object.entries(v.packPicks ?? {})) for (const id of q.t) marks[id] = (marks[id] ? marks[id] + ', ' : '') + '← ' + esc(nameOf(v, w)) + (k.bite && q.bite ? ` (${T('task.bite')})` : '');
@@ -232,7 +253,7 @@ function gamePart(v) {
   const me = v.me;
   switch (v.phase) {
     case 'deal': return A.revealed || table
-      ? `${roleCard(me.role, me.pack.length ? `<p><b>${T('task.pack', { names: me.pack.map((id) => nameOf(v, id)) })}</b></p>` : '')}${v.one ? inPlay(v) : ''}${me.acked ? note(T('ctl.waitAll')) : table ? '' : btn('ack', T('ctl.ack'), { cls: 'main' })}`
+      ? `${roleCard(me.role, (me.pack.length ? `<p><b>${T('task.pack', { names: me.pack.map((id) => nameOf(v, id)) })}</b></p>` : '') + (v.one ? '' : knows(me.news)))}${v.one ? inPlay(v) : ''}${me.acked ? note(T('ctl.waitAll')) : table ? '' : btn('ack', T('ctl.ack'), { cls: 'main' })}`
       : `${btn('reveal', `${icon('mask', 'emblem')}<b>${esc(me.name)}</b>${T('ctl.reveal')}`, { cls: 'hidden-card' })}${me.acked ? note(T('ctl.waitAll')) : ''}`;
     case 'night': return nightPart(v);
     case 'dawn': return `${v.note ? note(`<h3>${T(`ev.${v.note}.name`)}</h3><p>${T(`ev.${v.note}.text`)}</p>`, 'event') : ''}${v.outs.length ? outsOf(v, 'night') : ''}${v.favour ? note(T('gift.others'), 'event') : ''}
@@ -251,9 +272,9 @@ function gamePart(v) {
       return `<h2>${mine ? T('choose.chain') : T('choose.chainWait', { name: nameOf(v, v.chain.turn) })}</h2><p class="dim">${v.chain.last > 1 ? T('choose.chainLast', { n: v.chain.last }) : T('choose.chainLast1')}</p>
         ${cards(v, { only: alive, can: mine ? alive.filter((id) => !v.chain.saved.includes(id)) : [], picked: v.chain.saved, marks: Object.fromEntries(v.chain.saved.map((id) => [id, T('choose.safe')])) })}`;
     }
-    case 'dusk': return `${v.outs.length ? outsOf(v, 'day') : `<p class="lead">${T('out.none')}</p>`}${ranking(v)}${cards(v)}`;
+    case 'dusk': return `${v.outs.length ? outsOf(v, 'day') : `<p class="lead">${T('out.none')}</p>`}${(v.spared ?? []).map((id) => note(T('diary.spared', { name: nameOf(v, id) }), 'event')).join('')}${ranking(v)}${cards(v)}`;
     case 'end': return `<h2 class="winner ${v.winner}">${T('end.' + v.winner)}</h2>${v.outs?.length && v.result ? outsOf(v, 'day') : ''}
-      <div class="list">${[...v.players].sort((a, b) => (b.role === 'wolf') - (a.role === 'wolf')).map((p) => `<div class="row line ${p.role === 'wolf' ? 'wolfish' : ''}">${icon(p.role)}<span class="grow"><b>${esc(p.name)}</b><small>${p.alive ? T('end.survived') : T('dead')}${p.was ? ` · ${T('end.was', { role: p.was })}` : ''}</small></span><b>${roleName(p.role)}</b></div>`).join('')}</div>`;
+      <div class="list">${[...v.players].sort((a, b) => ROLE_IDS.indexOf(a.role) - ROLE_IDS.indexOf(b.role)).map((p) => `<div class="row line ${teamOf(p.role) === 'wolves' ? 'wolfish' : ''}">${icon(p.role)}<span class="grow"><b>${esc(p.name)}</b><small>${p.alive ? T('end.survived') : T('dead')}${p.was ? ` · ${T('end.was', { role: p.was })}` : ''}</small></span><b>${roleName(p.role)}</b></div>`).join('')}</div>`;
     default: return '';
   }
 }
@@ -307,7 +328,7 @@ function oneOverview(v) {
     <h3>${T('one.centerTitle')}</h3>${chipRow(center)}`;
 }
 
-const NEXT_LABEL = (v) => ({ dawn: 'ctl.toDay', day: v.event === 'truce' ? 'ctl.toDusk' : v.event === 'chain' ? 'ctl.toChain' : 'ctl.toVote', dusk: 'ctl.toNight', night: 'ctl.closeNight', vote: 'ctl.closeVote', first: 'ctl.toNight' }[v.phase]);
+const NEXT_LABEL = (v) => ({ dawn: v.shot ? 'phase.vengeance' : 'ctl.toDay', day: v.event === 'truce' ? 'ctl.toDusk' : v.event === 'chain' ? 'ctl.toChain' : 'ctl.toVote', dusk: 'ctl.toNight', night: 'ctl.closeNight', vote: 'ctl.closeVote', first: 'ctl.toNight' }[v.phase]);
 /** Buttons that move the game on, for whoever leads it. */
 function lead(v) {
   if (v.phase === 'end') return `${btn('again', T('ctl.again'), { cls: 'main' })}${btn('quit', T('ctl.quit'))}`;
@@ -345,7 +366,7 @@ function narratorPart(v) {
   if (v.phase === 'end') return gamePart(v);
   if (v.one) return `${v.phase === 'night' ? `<p class="dim">${T('one.step', { n: v.night.n, m: v.night.of })}</p>` : v.phase === 'deal' ? note(T('ctl.waitAll')) : ''}${v.phase === 'day' ? saidList(v) : ''}${cards(v)}<details><summary>${T('nar.overview')} · ${T('nar.secret')}</summary>${overview(v)}</details>`;
   const picks = v.narrator.picks;
-  const chosen = picks ? `<h3>${T('nar.everyone')}</h3><div class="list">${v.players.filter((p) => p.alive && room.game.viewFor(p.id).task?.targets).map((p) => `<div class="row line"><b class="grow">${esc(p.name)}</b><span class="dim">${T(picks[p.id]?.t.length ? 'nar.ready' : 'nar.waiting')}</span></div>`).join('')}</div>` : '';
+  const chosen = picks ? `<h3>${T('nar.everyone')}</h3><div class="list">${v.players.filter((p) => p.alive && room.game.viewFor(p.id).task?.targets).map((p) => `<div class="row line"><b class="grow">${esc(p.name)}</b><span class="dim">${T(picks[p.id]?.t.length || picks[p.id]?.heal ? 'nar.ready' : 'nar.waiting')}</span></div>`).join('')}</div>` : '';
   const ev = v.narrator.event && ['night', 'day'].includes(v.phase) ? note(`<h3>${T(`ev.${v.narrator.event}.name`)}</h3><p>${T(`ev.${v.narrator.event}.text`)}</p>`, 'event') : '';
   const mid = v.phase === 'night' ? turns(v) + (v.night?.rest ? '' : chosen) : v.phase === 'deal' ? note(T('ctl.waitAll')) : gamePart(v);
   return `${ev}${mid}<details><summary>${T('nar.overview')} · ${T('nar.secret')}</summary>${overview(v)}${privateNews(v)}</details>`;
@@ -370,12 +391,12 @@ function sync() {
   Object.assign(table, { queue: s.card ? [] : queueFor(), stage: 'cover', step: 0, counts: {}, news: false });
   Object.assign(A, { sel: [], mode: 'prey', bite: false, revealed: false });
 }
-const hasNews = () => g().s.phase === 'dawn' && (Object.keys(g().s.news).some((id) => g().p(id).alive) || g().s.suspect);
+const hasNews = () => g().s.phase === 'dawn' && !['shot', 'noShot'].includes(g().s.story.k) && (Object.keys(g().s.news).some((id) => g().p(id).alive) || g().s.suspect);
 
 function chosenEnough(v) {
   if (v.phase === 'night') {
     if (v.offer && v.offer.yes === null) return false;
-    if (!v.task.targets) return true;
+    if (!v.task.targets || v.task.optional) return true;
     const n = v.pick?.t.length ?? 0;
     return v.task.confirm ? !!v.pick?.done : n >= Math.min(v.task.n, v.task.targets.length);
   }
@@ -425,7 +446,7 @@ function narratorScreen() {
       return page(head, `${opening}${read('nar.wake_cupid')}${note(T('nar.awake', { names: [nameOf(v, cupid.id)] }), 'private')}${cards(v, { only: alive.filter((id) => id !== cupid.id), can: alive, picked: A.sel, act: 'sel2' })}`, btn('lovers', T('confirm'), { cls: 'main', x: cupid.id, off: A.sel.length !== 2 }));
     }
     case 'night': return narratorNight(v, head, opening);
-    case 'dawn': return page(head, `${opening}${v.note ? note(`<h3>${T(`ev.${v.note}.name`)}</h3><p>${T(`ev.${v.note}.text`)}</p>`, 'event') : ''}${outsOf(v, 'night')}${privateNews(v)}`, btn('next', T('ctl.toDay'), { cls: 'main' }));
+    case 'dawn': return page(head, `${opening}${v.note ? note(`<h3>${T(`ev.${v.note}.name`)}</h3><p>${T(`ev.${v.note}.text`)}</p>`, 'event') : ''}${outsOf(v, 'night')}${privateNews(v)}`, lead(v));
     case 'day': return page(head, table.talking
       ? `${timerBar(v)}${opening}${v.event ? note(`<h3>${T(`ev.${v.event}.name`)}</h3><p>${T(`ev.${v.event}.text`)}</p>`, 'event') : ''}${v.narrator.witness ? note(T('nar.tell', { name: nameOf(v, v.narrator.witness.id), other: v.narrator.witness.name }), 'private') : ''}${cards(v)}`
       : `${stepper('minutes', table.minutes, T('nar.minutes'))}${['truce', 'chain', 'double'].includes(v.event) ? '' : stepper('outs', table.outs, T('nar.outs'))}`,
@@ -452,8 +473,8 @@ function narratorNight(v, head, opening) {
       : `${note(`<h3>${T('nar.secret')}</h3><p>${T('nar.awake', { names })}</p>${ev ? `<p><b>${T(`ev.${ev}.name`)}</b>: ${ev === 'lonewolf' ? T('nar.lonewolfHelp', { name: names[0] }) : T(`ev.${ev}.text`)}</p>` : ''}`, 'private')}${nightPart(w)}`;
   const last = i === steps.length - 1;
   const need = !st.dead && (st.role === 'traitor' ? g().s.night.offer.yes === null : st.task.confirm && w.pick?.t.length && !w.pick.done);
-  const empty = !st.dead && st.task?.targets && !w.pick?.t.length;
-  return page(head, `<p class="dim">${T('nar.step', { n: i + 1, m: steps.length })}</p>${i === 0 ? opening : ''}${read('nar.wake_' + st.role)}${body}${read('nar.sleep_' + st.role)}`,
+  const empty = !st.dead && st.task?.targets && !w.pick?.t.length && !w.pick?.heal;
+  return page(head, `<p class="dim">${T('nar.step', { n: i + 1, m: steps.length })}</p>${i === 0 ? opening + privateNews(v) : ''}${read('nar.wake_' + st.role)}${body}${read('nar.sleep_' + st.role)}`,
     `${i > 0 ? btn('step', T('back'), { x: -1 }) : ''}${btn(last ? 'endNight' : 'step', empty ? T('nar.skipStep') : T(last ? 'ctl.closeNight' : 'next'), { x: 1, cls: empty ? '' : 'main', off: need })}`);
 }
 
@@ -469,7 +490,7 @@ const roleTiles = (ids) => [...new Set(ids.map(teamOf))].map((team) => `<h4>${T(
 const order = (items) => `<ol class="order">${items.map(([pic, name, sec]) => `<li>${pic}<b>${name}</b><small>${T('rules.seconds', { n: sec })}</small></li>`).join('')}</ol>`;
 function matchList(rules) {
   const n = rulesCount();
-  return `${stepper('rulesN', n, T('rules.howMany'))}<div class="matches">${presetsFor(rules, n).map((p) => `<article><header><b>${presetName(p.id)}</b>${level(p)}</header><small>${forHowMany(rules, p.id)}</small>${p.draw ? `<p>${T('presets.random')}</p>` : chips(p.roles)}</article>`).join('')}</div>`;
+  return `${stepper('rulesN', n, T('rules.howMany'))}<div class="matches">${presetsFor(rules, n).map((p) => `<article><header><b>${presetName(p.id)}</b>${level(p)}</header><small>${forHowMany(rules, p.id)}</small>${p.draw ? `<p>${randomText(p)}</p>` : chips(p.roles)}</article>`).join('')}</div>`;
 }
 const TABS = {
   start: () => `<h3>${T('rules.which')}</h3><div class="trio">${RULES.map((r) => `<button class="choice" data-do="rulesTab" data-x="${r === 'one' ? 'one' : 'classic'}"><b>${T('setup.' + r)}</b><span class="count">${people(minFor(r), maxPlayersFor(r))}</span><span>${esc(t(`setup.${r}Text`).replace(/^[^.]*\. /, ''))}</span></button>`).join('')}</div>
@@ -509,7 +530,7 @@ const sheets = {
   role() {
     const v = currentView();
     if (v?.one) return v.me?.role ? `${roleCard(v.me.copied ?? v.me.role, `<p>${T(`role.${v.me.copied ?? v.me.role}.long`)}</p>`)}${v.phase === 'deal' ? '' : `<p>${T('one.changed')}</p>`}${newsList(v.me.news)}` : '';
-    return v?.me?.role ? `${roleCard(v.me.role, `<p>${T(`role.${v.me.role}.long`)}</p>`)}${v.me.pack.length ? `<p>${T('task.pack', { names: v.me.pack.map((id) => nameOf(v, id)) })}</p>` : ''}${v.me.lovers.map((id) => `<p>${T('news.lover', { name: nameOf(v, id) })}</p>`).join('')}` : '';
+    return v?.me?.role ? `${roleCard(v.me.role, `<p>${T(`role.${v.me.role}.long`)}</p>${knows(v.me.journal ?? [])}`)}${v.me.pack.length ? `<p>${T('task.pack', { names: v.me.pack.map((id) => nameOf(v, id)) })}</p>` : ''}${v.me.lovers.map((id) => `<p>${T('news.lover', { name: nameOf(v, id) })}</p>`).join('')}` : '';
   },
   diary() {
     const v = currentView();
@@ -811,7 +832,7 @@ const DO = {
     A.error = names.length < min ? t('setup.few', { n: min }) : names.length > max ? t('setup.many', { n: max }) : new Set(names.map((n) => n.toLowerCase())).size < names.length ? t('setup.dup') : '';
     if (A.error) return;
     A.form.names = names;
-    if (names.length !== A.matchFor && A.match.preset === 'custom') A.match = {};
+    if (A.match.preset === 'custom') A.match.roles = fit(A.form.rules, names.length, A.match.roles);
     A.matchFor = names.length;
     A.screen = 'roles';
   },
@@ -820,11 +841,11 @@ const DO = {
   setRole(x) {
     const [r, d] = x.split(':');
     if (room) return room.setRole(r, Number(d));
-    A.match.roles[r] = Math.max(0, (A.match.roles[r] ?? 0) + Number(d));
+    A.match.roles = tweak(A.form.rules, A.form.names.length, A.match.roles, r, Number(d));
   },
   talkTime(x) { if (room) room.setMinutes(Number(x)); else A.form.minutes = Math.min(15, Math.max(1, A.form.minutes + Number(x))); },
   startSingle() {
-    const one = A.form.rules === 'one', kind = one || A.form.narrator === 'app' ? 'pass' : 'narrator', { roles, draw } = singlePlan();
+    const one = A.form.rules === 'one', kind = one || A.form.narrator === 'app' ? 'pass' : 'narrator', plan = singlePlan(), { draw } = plan, roles = rolesToDeal(plan, A.form.names.length);
     const o = { players: A.form.names.map((name, i) => ({ id: 's' + i, name })), roles, mode: kind, ballot: kind === 'pass' ? A.form.ballot : 'open' };
     table = {
       kind, minutes: 5, outs: 1, seq: 0, queue: [],
@@ -863,6 +884,7 @@ const DO = {
     if (phase === 'chain') return act(pickAct([id]));
     act(pickAct(v.myVote === id ? [] : [id]));
   },
+  heal() { nightAct(pickAct([], { heal: !nightView().pick?.heal })); },
   confirmPick() { nightAct({ a: 'confirm' }); },
   bite(x) { A.bite = !!x; const p = nightView().pick; if (p?.t.length) nightAct(pickAct(p.t, { bite: A.bite })); },
   mode(x) { A.mode = x; },

@@ -75,14 +75,15 @@ export default {
   setup: { one: 'Une nuit', oneText: 'De 3 à 10 joueurs. Une nuit, un vote, et des cartes qui changent de mains. Parties de 10 minutes.', oneSingle: 'L\'appareil reste au milieu de la table et appelle les rôles à voix haute. Montez le volume.', many: '{n} joueurs au maximum avec ces règles.' },
   presets: {
     custom: 'Sur mesure', customText: 'Choisis les rôles un par un.', level1: 'facile', level2: 'moyenne', level3: 'difficile', none: 'Les parties prêtes apparaissent dès que vous êtes au moins {n}.', random: 'Rôles surprises : personne ne sait quelles cartes sont en jeu.',
+    mixText: 'À chaque partie, des rôles différents, tirés au hasard mais équilibrés. Vous les découvrirez en jouant.',
     minutes: 'Minutes de discussion',
     names: {
-      usual: 'Conseillée', simple: 'Sans fioritures', spirits: 'Esprits et écharpe de maire', lovers: 'Cœurs liés', council: 'Deux maires', pack: 'Meute affamée',
+      usual: 'Conseillée', simple: 'Sans fioritures', spirits: 'Esprits et écharpe de maire', lovers: 'Cœurs liés', mix: 'Mélangée', potions: 'Potions et fusils', brothers: 'Frères et traîtres', court: 'Intrigues à la cour', gallows: 'Envie de potence', heirs: 'Passage de relais', everyone: 'Tous en scène', pack: 'Meute affamée',
       first: 'La première nuit', moon: 'Clair de lune', lonely: 'Nuit solitaire', dawn: 'Le réveil de l\'aube', confusion: 'Confusion', payback: 'Restitution', secret: 'Compagnons secrets', despair: 'Heures de désespoir', howl: 'La nuit des loups-garous', informed: 'Les initiés',
       twilight: 'Alliance au crépuscule', revived: 'Revenant', foe: 'Un redoutable adversaire', unstable: 'Alliances instables', evil: 'Transformations maléfiques', trust: 'Ne faites confiance à personne', anarchy: 'Anarchie : pleine lune', anarchy2: 'Anarchie : première lueur',
     },
   },
-  roleSetup: { problems: { nightTotal: 'Il faut 3 cartes de plus que de joueurs.', nightWolf: 'Il faut au moins un loup-garou.', nightMason: 'Les francs-maçons vont toujours par deux.' } },
+  roleSetup: { problems: { nightTotal: 'Il faut 3 cartes de plus que de joueurs.', nightWolf: 'Il faut au moins un loup-garou.' } },
   one: {
     cards: '{n} cartes sur {m} : une chacun et 3 au centre', night: 'La nuit', day: 'Le jour', step: 'Appel {n} sur {m}', sleep: 'Dors', sleepHelp: 'Ce n\'est pas à toi. Touche quelques cartes toi aussi : ainsi personne ne devine qui est réveillé.', awake: 'À toi de jouer',
     center: 'Carte {n}', centerTitle: 'Au centre', left: 'Une place en avant', right: 'Une place en arrière', skip: 'Je ne fais rien', stop: 'Je m\'arrête là', closed: 'Les yeux fermés', changed: 'C\'était ta carte au début. Elle a pu changer pendant la nuit.', shield: 'bouclier', token: 'artefact', inPlay: 'Cartes en jeu', unknown: 'Les rôles en jeu sont secrets.',

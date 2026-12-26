@@ -38,6 +38,7 @@ const ICONS = {
   close: '<path d="M12 12l24 24M36 12L12 36"/>',
 };
 Object.assign(ICONS, { nWolf: ICONS.wolf, nVillager: ICONS.villager, nSeer: ICONS.seer });
+for (const r of ['Minion', 'Apprentice', 'Witch', 'Hunter', 'Mason', 'Prince', 'Tanner']) ICONS[r.toLowerCase()] = ICONS['n' + r];
 export const icon = (name, cls) => wrap(ICONS[name] ?? '', cls);
 
 /** Home picture: a village under a huge moon. */

@@ -75,14 +75,15 @@ export default {
   setup: { one: 'Eine Nacht', oneText: '3 bis 10 Personen. Eine Nacht, eine Abstimmung und Karten, die den Besitzer wechseln. 10 Minuten pro Partie.', oneSingle: 'Das Gerät liegt in der Mitte des Tisches und ruft die Rollen laut auf. Dreht die Lautstärke hoch.', many: 'Höchstens {n} Personen mit diesen Regeln.' },
   presets: {
     custom: 'Eigene', customText: 'Wähle die Rollen einzeln aus.', level1: 'leicht', level2: 'mittel', level3: 'schwer', none: 'Fertige Partien erscheinen, sobald ihr mindestens {n} seid.', random: 'Überraschungsrollen: Niemand weiß, welche Karten im Spiel sind.',
+    mixText: 'Jedes Mal andere Rollen, zufällig gezogen, aber ausgewogen. Ihr entdeckt sie beim Spielen.',
     minutes: 'Minuten zum Diskutieren',
     names: {
-      usual: 'Empfohlen', simple: 'Ohne Schnörkel', spirits: 'Geister und Amtskette', lovers: 'Verbundene Herzen', council: 'Doppeltes Rathaus', pack: 'Hungriges Rudel',
+      usual: 'Empfohlen', simple: 'Ohne Schnörkel', spirits: 'Geister und Amtskette', lovers: 'Verbundene Herzen', mix: 'Gemischt', potions: 'Tränke und Flinten', brothers: 'Brüder und Verräter', court: 'Intrigen am Hof', gallows: 'Lust auf den Galgen', heirs: 'Stabwechsel', everyone: 'Alle auf die Bühne', pack: 'Hungriges Rudel',
       first: 'Die erste Nacht', moon: 'Mondlicht', lonely: 'Einsame Nacht', dawn: 'Erwachen der Dämmerung', confusion: 'Verwirrung', payback: 'Vergeltung', secret: 'Heimliche Gefährten', despair: 'Stunden der Verzweiflung', howl: 'Die Nacht der Werwölfe', informed: 'Die Eingeweihten',
       twilight: 'Bündnis im Zwielicht', revived: 'Wiederkehr', foe: 'Ein furchtbarer Gegner', unstable: 'Wacklige Bündnisse', evil: 'Böse Verwandlungen', trust: 'Traut niemandem', anarchy: 'Anarchie: Vollmond', anarchy2: 'Anarchie: Erstes Licht',
     },
   },
-  roleSetup: { problems: { nightTotal: 'Es braucht 3 Karten mehr als Personen.', nightWolf: 'Es braucht mindestens einen Werwolf.', nightMason: 'Freimaurer gibt es immer nur zu zweit.' } },
+  roleSetup: { problems: { nightTotal: 'Es braucht 3 Karten mehr als Personen.', nightWolf: 'Es braucht mindestens einen Werwolf.' } },
   one: {
     cards: '{n} von {m} Karten: eine pro Person und 3 in der Mitte', night: 'Die Nacht', day: 'Der Tag', step: 'Aufruf {n} von {m}', sleep: 'Schlaf', sleepHelp: 'Du bist nicht dran. Tippe auch auf ein paar Karten: So merkt niemand, wer wach ist.', awake: 'Du bist dran',
     center: 'Karte {n}', centerTitle: 'In der Mitte', left: 'Einen Platz vor', right: 'Einen Platz zurück', skip: 'Ich tue nichts', stop: 'Ich höre hier auf', closed: 'Augen zu', changed: 'Das war deine Karte am Anfang. In der Nacht kann sie sich geändert haben.', shield: 'Schild', token: 'Artefakt', inPlay: 'Karten im Spiel', unknown: 'Die Rollen im Spiel sind geheim.',

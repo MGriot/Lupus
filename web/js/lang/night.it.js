@@ -75,14 +75,15 @@ export default {
   setup: { one: 'Una notte', oneText: 'Da 3 a 10 giocatori. Una notte, un voto, e le carte che si scambiano. Partite di 10 minuti.', oneSingle: 'Il dispositivo sta in mezzo al tavolo e chiama i ruoli a voce. Alzate il volume.', many: 'Al massimo {n} giocatori con queste regole.' },
   presets: {
     custom: 'Personalizzata', customText: 'Scegli tu i ruoli uno per uno.', level1: 'facile', level2: 'media', level3: 'difficile', none: 'Le partite pronte compaiono quando siete almeno in {n}.', random: 'Ruoli a sorpresa: nessuno sa quali carte ci sono.',
+    mixText: 'A ogni partita ruoli diversi, pescati a caso ma in equilibrio. Li scoprirete giocando.',
     minutes: 'Minuti di discussione',
     names: {
-      usual: 'Consigliata', simple: 'Senza fronzoli', spirits: 'Spiriti e fascia tricolore', lovers: 'Cuori legati', council: 'Doppio sindaco', pack: 'Branco affamato',
+      usual: 'Consigliata', simple: 'Senza fronzoli', spirits: 'Spiriti e fascia tricolore', lovers: 'Cuori legati', mix: 'Mescolata', potions: 'Pozioni e fucili', brothers: 'Fratelli e traditori', court: 'Intrighi a corte', gallows: 'Voglia di forca', heirs: 'Passaggio di testimone', everyone: 'Tutti in scena', pack: 'Branco affamato',
       first: 'La prima notte', moon: 'Luce lunare', lonely: 'Notte solitaria', dawn: 'Il risveglio dell\'alba', confusion: 'Confusione', payback: 'Restituzione', secret: 'Compagni segreti', despair: 'Ore della disperazione', howl: 'La notte dei licantropi', informed: 'Gli informati',
       twilight: 'Alleanza nel crepuscolo', revived: 'Redivivo', foe: 'Un temibile avversario', unstable: 'Alleanze instabili', evil: 'Trasformazioni maligne', trust: 'Non fidatevi di nessuno', anarchy: 'Anarchia: luna piena', anarchy2: 'Anarchia: prima luce',
     },
   },
-  roleSetup: { problems: { nightTotal: 'Servono 3 carte più dei giocatori.', nightWolf: 'Serve almeno un licantropo.', nightMason: 'I massoni vanno sempre in coppia.' } },
+  roleSetup: { problems: { nightTotal: 'Servono 3 carte più dei giocatori.', nightWolf: 'Serve almeno un licantropo.' } },
   one: {
     cards: '{n} carte su {m}: una a testa e 3 al centro', night: 'La notte', day: 'Il giorno', step: 'Chiamata {n} di {m}', sleep: 'Dormi', sleepHelp: 'Non tocca a te. Tocca qualche carta anche tu: così nessuno capisce chi è sveglio.', awake: 'Tocca a te',
     center: 'Carta {n}', centerTitle: 'Al centro', left: 'Avanti di un posto', right: 'Indietro di un posto', skip: 'Non faccio niente', stop: 'Mi fermo qui', closed: 'Occhi chiusi', changed: 'Questa era la tua carta all\'inizio. Durante la notte può essere cambiata.', shield: 'scudo', token: 'artefatto', inPlay: 'Carte in gioco', unknown: 'I ruoli in gioco sono segreti.',

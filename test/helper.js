@@ -9,7 +9,7 @@ export function seeded(seed) { // mulberry32
 
 /** Plays bot-only games for the given seeds, calling `each` on every changed state. */
 export function simulate(Game, suggestRoles, seeds, each = () => {}) {
-  const wins = { village: 0, wolves: 0, none: 0 }, seen = new Set();
+  const wins = { village: 0, wolves: 0, tanner: 0, none: 0 }, seen = new Set();
   for (const seed of seeds) {
     const n = 4 + (seed % 21);
     let t = 0, steps = 0;

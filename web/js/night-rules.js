@@ -109,6 +109,7 @@ export function nightProblems(counts, n) {
   const out = [];
   if (NIGHT_IDS.reduce((a, r) => a + get(r), 0) !== n + CENTER) out.push('nightTotal');
   if (!NIGHT_IDS.some((r) => isWolf(r) && get(r))) out.push('nightWolf');
-  if (get('nMason') === 1) out.push('nightMason');
   return out;
 }
+/** The booklet recommends using both masons, but does not demand it. */
+export const nightAdvice = (counts) => (counts.nMason === 1 ? [{ k: 'mason' }] : []);

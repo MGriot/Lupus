@@ -39,7 +39,7 @@ window.robot = async ({ kind, lang, rules = 'twisted', games = 20, people = 9 })
       const where = `${q('.top h1')?.textContent.replace(/\d+/, '#')}${q('.big-card h2') ? ' *' + q('.big-card h2').textContent : ''}`;
       if (!all('[data-in]').length) out.screens[q('.big-card h2') ? '*' + q('.big-card h2').textContent : where] = 1;
       look();
-      const taps = all('#app button.card, #app [data-do=oneSel], #app [data-do=oneOk]:not(:disabled), #app [data-do=oneSkip], #app [data-do=tokenRound], #app [data-do=confirmPick]:not(:disabled), #app [data-do=offer], #app [data-do=gift], #app [data-do=bite], #app [data-do=mode], #app [data-do^=count], #app [data-do=lastOk]:not(:disabled), #app [data-do=vengeOk]:not(:disabled)').filter((b) => b.dataset.x !== '-1');
+      const taps = all('#app button.card, #app [data-do=oneSel], #app [data-do=oneOk]:not(:disabled), #app [data-do=oneSkip], #app [data-do=tokenRound], #app [data-do=confirmPick]:not(:disabled), #app [data-do=offer], #app [data-do=heal], #app [data-do=gift], #app [data-do=bite], #app [data-do=mode], #app [data-do^=count], #app [data-do=lastOk]:not(:disabled), #app [data-do=vengeOk]:not(:disabled)').filter((b) => b.dataset.x !== '-1');
       const go = q('.big-card .main') ?? q('footer .main:not(:disabled)') ?? all('footer .btn:not(:disabled)').at(-1);
       if (Math.random() < 0.04 && q('.top .right [data-do=sheet]')) { const sheets = all('.top .right [data-do=sheet]'); sheets[Math.floor(Math.random() * sheets.length)].click(); look(); q('#sheet [data-do=closeSheet]').click(); }
       if (Math.random() < 0.2) window.onNative({ t: 'redraw' }); // calls of a one-night game follow the clock

@@ -450,7 +450,7 @@ export const MUSIC = {
 };
 /** The mood of each call of the night: name of its music and of its sound. */
 export const MOODS = {
-  wolf: 'hunt', guard: 'watch', seer: 'stars', medium: 'spirits', cupid: 'love', village: 'lullaby',
+  wolf: 'hunt', guard: 'watch', witch: 'tricks', seer: 'stars', medium: 'spirits', cupid: 'love', village: 'lullaby',
   nWolf: 'hunt', nAlpha: 'hunt', nMystic: 'hunt', nMinion: 'hunt', nSentinel: 'watch', nMason: 'watch',
   nSeer: 'stars', nApprentice: 'stars', nInvestigator: 'stars', nAura: 'stars', nRevealer: 'stars',
   nDoppel: 'tricks', nRobber: 'tricks', nTrouble: 'tricks', nIdiot: 'tricks', nDrunk: 'tricks', nCurator: 'tricks',

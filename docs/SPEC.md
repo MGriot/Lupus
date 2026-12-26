@@ -23,15 +23,36 @@ Only the mechanics are reused. Name, texts, artwork, sounds and code here are or
 
 ## 2. Roles
 
-| Role | Team | Power | Count |
+The first seven come from the reference game, the others from the printed games (see "Roles and rulebooks" below).
+
+| Role | Team | Power | At most |
 |---|---|---|---|
-| Wolf | Wolves | Pack picks a victim each night; wolves know each other | floor(n/8) (min 1) to floor(n/3) |
-| Villager | Village | None | at least 1 |
-| Seer | Village | Learns one exact role per night; must confirm | exactly 1 |
-| Guard | Village | Protects one player from wolves; self and repeats allowed | exactly 1 |
+| Wolf | Wolves | Pack picks a victim each night; wolves know each other | fewer than half |
+| Villager | Village | None | any |
+| Seer | Village | Learns one exact role per night; must confirm | 1 |
+| Guard | Village | Protects one player from wolves; self and repeats allowed | 1 |
 | Medium | Village | Learns whether a voted-out player was a wolf | any |
 | Mayor | Village | Day vote counts double | any |
-| Cupid | Village (counts as neutral) | Links two other players once; if one dies so does the other | up to floor(n/5) |
+| Cupid | Village | Links two other players once; if one dies so does the other | any |
+| Witch | Village | One healing and one poison potion, once each, one a night | 1 |
+| Hunter | Village | Killed by wolves or by the vote, may take somebody along | 1 |
+| Masons | Village | Know each other from the start | 2 |
+| Prince | Village | Shows the card and stays when voted out | 1 |
+| Apprentice seer | Village | Becomes the seer when none is left | 1 |
+| Minion | Wolves | Knows the wolves, who do not know the minion; counts as a villager | 1 |
+| Tanner | Alone | Wins alone, at once, if voted out | 1 |
+
+### Roles and rulebooks
+
+A hand-made match is refused only when it cannot be played: roles and players do not add up, there is no wolf, or the wolves
+are not a minority. Everything else is advice (`roleAdvice`), and the player may ignore it.
+
+* **Wolves** (`wolvesFor`): 1 below 8 players, 2 for 8-11, 3 for 12-17, 4 for 18, as in *The Werewolves of Millers Hollow*.
+  *Lupus in Tabula* keeps 2 up to 15 and 3 from 16; *Ultimate Werewolf* uses 1 for 6-8, 2 for 9-11, 3 for 12-15.
+  The advice accepts any of them. No table goes beyond 18: 4 up to 20 and 5 from 21 are our own.
+* **Seer**: in every basic set of those games. The guard is optional everywhere (*Lupus in Tabula* suggests it from 11 players).
+* **One night**: always 3 cards more than the players. Two masons are a recommendation, not a rule.
+* `power` in `ROLES` is our own rough measure of balance, used by the advice and by the random mix (`mixRoles`).
 
 ## 3. Flow
 
@@ -90,10 +111,14 @@ The host can close a night or a vote early once everyone has chosen.
   The game is saved on the host and resumes if the app is reopened.
 * The guard also blocks a bite.
 * If the last-chance vote ties or lacks votes, the condemned player leaves.
+* The printed games differ from each other. Where this one differs from all or some of them: the survey is compulsory, the pack
+  decides by majority, dead players keep their role secret, lovers stay on their own teams, the guard may repeat, the mayor is a secret role.
+* The witch sees the prey, except when one device goes round: there she heals without knowing. Poison ignores the guard.
+* A hunter killed at night shoots before the winner is decided. Poison, grief and a missing answer give no time to shoot.
 * Event probabilities are our own; each event appears at most once per game.
 * The den can also be played with Classic rules, from 4 players.
 * Every device chooses its own language (Italian, English, Spanish, French, German) and its own sound settings.
-* **The night is played in turns** in the den, one call after the other: Cupid (first night), wolves, guard, seer, medium, and last
+* **The night is played in turns** in the den, one call after the other: Cupid (first night), wolves, guard, witch, seer, medium, and last
   the village (survey, amulet, temptation). Lengths are in `TURNS`, with a pause of `TIMES.rest` between calls. A call lasts its
   whole time even if nobody can answer it, so the timing tells nothing. The reference game lets everybody choose at once.
 * When a call opens every phone buzzes at the same moment: twice for those who play, once for the others. Devices that cannot
@@ -116,7 +141,7 @@ Code: `night-rules.js` (roles, order, scenarios), `night.js` (engine), `night-bo
 * 3-10 players, one card each and 3 in the centre. Roles are called in the order of `CALLS`; the final card decides the team.
 * 25 roles, 6 artifacts, shields, and the doppelgänger with the late calls of the booklets.
 * 16 scenarios with the printed card list for each number of players, plus the two random ones ("Anarchy").
-  Classic and With surprises have their own ready-made matches, built from the role limits in `rules.js`.
+  Classic and With surprises have their own ready-made matches, listed in `presets.js`; "Shuffled" draws new roles every time.
 * **Den:** everybody acts on their own screen, and sleepers get the same kind of screen to tap. **One device:** it lies in the
   middle and calls the roles aloud; the screen covers itself between calls. Then it is passed around for artifacts and votes.
 

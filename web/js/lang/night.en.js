@@ -75,14 +75,15 @@ export default {
   setup: { one: 'One night', oneText: '3 to 10 players. One night, one vote, and cards that change hands. 10-minute games.', oneSingle: 'The device lies in the middle of the table and calls the roles aloud. Turn the volume up.', many: 'At most {n} players with these rules.' },
   presets: {
     custom: 'Custom', customText: 'Pick the roles one by one.', level1: 'easy', level2: 'medium', level3: 'hard', none: 'Ready-made matches appear when there are at least {n} of you.', random: 'Surprise roles: nobody knows which cards are in play.',
+    mixText: 'Different roles in every match, drawn at random but balanced. You will find out by playing.',
     minutes: 'Discussion minutes',
     names: {
-      usual: 'Recommended', simple: 'Plain and simple', spirits: 'Spirits and the mayor', lovers: 'Tied hearts', council: 'Two mayors', pack: 'Hungry pack',
+      usual: 'Recommended', simple: 'Plain and simple', spirits: 'Spirits and the mayor', lovers: 'Tied hearts', mix: 'Shuffled', potions: 'Potions and rifles', brothers: 'Brothers and traitors', court: 'Court intrigue', gallows: 'Eager for the gallows', heirs: 'Passing the torch', everyone: 'Everybody on stage', pack: 'Hungry pack',
       first: 'The first night', moon: 'Moonlight', lonely: 'Lonely night', dawn: 'Dawn awakening', confusion: 'Confusion', payback: 'Payback', secret: 'Secret companions', despair: 'Hours of despair', howl: 'Night of the werewolves', informed: 'The informed',
       twilight: 'Twilight alliance', revived: 'Back from the dead', foe: 'A fearsome foe', unstable: 'Shaky alliances', evil: 'Evil transformations', trust: 'Trust nobody', anarchy: 'Anarchy: full moon', anarchy2: 'Anarchy: first light',
     },
   },
-  roleSetup: { problems: { nightTotal: 'You need 3 more cards than players.', nightWolf: 'You need at least one werewolf.', nightMason: 'Masons always come in pairs.' } },
+  roleSetup: { problems: { nightTotal: 'You need 3 more cards than players.', nightWolf: 'You need at least one werewolf.' } },
   one: {
     cards: '{n} cards of {m}: one each and 3 in the centre', night: 'The night', day: 'The day', step: 'Call {n} of {m}', sleep: 'Sleep', sleepHelp: 'It is not your turn. Tap a few cards anyway: that way nobody can tell who is awake.', awake: 'It is your turn',
     center: 'Card {n}', centerTitle: 'In the centre', left: 'One seat forwards', right: 'One seat backwards', skip: 'Do nothing', stop: 'Stop here', closed: 'Eyes closed', changed: 'This was your card at the start. It may have changed during the night.', shield: 'shield', token: 'artifact', inPlay: 'Cards in play', unknown: 'The roles in play are secret.',

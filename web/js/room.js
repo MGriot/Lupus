@@ -2,7 +2,7 @@
 import { Game } from './engine.js';
 import { OneNight } from './night.js';
 import { BALLOTS, MAX_BOTS } from './rules.js';
-import { RULES, customFrom, maxPlayersFor, minFor, resolve, roleIds } from './presets.js';
+import { RULES, customFrom, fit, maxPlayersFor, minFor, resolve, roleIds, rolesToDeal, tweak } from './presets.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: easy to confuse with digits
 const BOT_NAMES = ['Argo', 'Brina', 'Corvo', 'Dafne', 'Elmo', 'Fosca', 'Gelso'];
@@ -53,8 +53,8 @@ export class Room {
   get min() { return minFor(this.opts.rules); }
   get max() { return maxPlayersFor(this.opts.rules); }
   get plan() { return resolve(this.opts.rules, this.members.length, this.match); }
-  /** People came or went: a ready-made match adapts, a hand-made one no longer adds up. */
-  resized() { if (this.match.preset === 'custom') this.match = {}; }
+  /** People came or went: a ready-made match adapts by itself, a hand-made one by adding or removing villagers. */
+  resized() { if (this.match.preset === 'custom') this.match = { ...this.match, roles: fit(this.opts.rules, this.members.length, this.match.roles) }; }
   online(m) { return m.bot || m.id === this.hostId || !!m.conn; }
   freeName(name) { return !this.members.some((m) => m.name.toLowerCase() === name.toLowerCase()); }
 
@@ -146,7 +146,7 @@ export class Room {
   setRole(id, delta) {
     const { roles } = this.match;
     if (this.game || !roles || !roleIds(this.opts.rules).includes(id)) return;
-    this.match = { preset: 'custom', roles: { ...roles, [id]: Math.max(0, (roles[id] ?? 0) + delta) } };
+    this.match = { preset: 'custom', roles: tweak(this.opts.rules, this.members.length, roles, id, delta) };
     this.update();
   }
   get problems() {
@@ -155,7 +155,7 @@ export class Room {
   }
   start(extra = {}) {
     if (this.game || this.problems.length) return false;
-    const { roles, draw } = this.plan, base = { players: this.members, roles, mode: 'online', autoTalk: this.opts.narrator === 'app', ballot: this.opts.ballot };
+    const { draw } = this.plan, roles = rolesToDeal(this.plan, this.members.length, this.env.rng), base = { players: this.members, roles, mode: 'online', autoTalk: this.opts.narrator === 'app', ballot: this.opts.ballot };
     this.game = this.opts.rules === 'one'
       ? new OneNight({ ...base, draw, times: { discuss: this.opts.minutes * 60 }, ...extra }, this.env)
       : new Game({ ...base, twisted: this.opts.rules === 'twisted', ...extra }, this.env);

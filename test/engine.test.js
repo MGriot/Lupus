@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../web/js/engine.js';
-import { suggestRoles, roleProblems, limits } from '../web/js/rules.js';
+import { ROLE_IDS, suggestRoles, roleProblems, roleAdvice, mixRoles, powerOf } from '../web/js/rules.js';
 import { seeded } from './helper.js';
 
 const NAMES = Array.from({ length: 24 }, (_, i) => 'P' + i);
@@ -27,7 +27,7 @@ function call(g, name) {
   return g;
 }
 const endNight = (g) => { while (g.s.phase === 'night') g.next(true); };
-const TURN = { hunt: 'wolf', idle: 'wolf', guard: 'guard', see: 'seer', consult: 'medium', link: 'cupid', suspect: 'village', immune: 'village' };
+const TURN = { hunt: 'wolf', idle: 'wolf', guard: 'guard', see: 'seer', consult: 'medium', link: 'cupid', suspect: 'village', brew: 'witch', immune: 'village' };
 const pick = (g, id, ...t) => assert.ok(g.submit(id, { a: 'pick', t }), `${id} -> ${t}`);
 function night(g, victims = [], extra = {}) {
   while (g.s.phase === 'night') {
@@ -49,10 +49,10 @@ const dead = (g) => g.s.players.filter((x) => !x.alive).map((x) => x.id);
 const news = (g, id) => (g.s.news[id] ?? []).map((n) => n.k);
 
 test('role limits and proposal', () => {
-  assert.deepEqual(limits(8), { wolfMin: 1, wolfMax: 2, neutralMax: 1 });
-  assert.deepEqual(suggestRoles(8), { wolf: 2, villager: 4, seer: 1, guard: 1, medium: 0, mayor: 0, cupid: 0 });
+  assert.deepEqual(suggestRoles(8), { ...Object.fromEntries(ROLE_IDS.map((r) => [r, 0])), wolf: 2, villager: 4, seer: 1, guard: 1 });
+  assert.deepEqual([8, 11, 12, 17, 18].map((n) => suggestRoles(n).wolf), [2, 2, 3, 3, 4]); // the table of the rulebook
   for (let n = 4; n <= 24; n++) assert.deepEqual(roleProblems(suggestRoles(n), n), [], 'n=' + n);
-  assert.ok(roleProblems({ ...suggestRoles(8), seer: 2, villager: 3 }, 8).includes('seer'));
+  assert.ok(roleProblems({ ...suggestRoles(8), seer: 2, villager: 3 }, 8).includes('badCount'));
 });
 
 test('saved games restore exactly', () => {
@@ -328,4 +328,148 @@ test('three ways to vote: open, totals only, secret', () => {
     assert.equal(!!r.rank, rank, ballot);
     assert.deepEqual(dead(g), ['P0']);
   }
+});
+
+// ---------- the roles added to the classic game ----------
+const only = (counts) => ({ ...Object.fromEntries(ROLE_IDS.map((r) => [r, 0])), ...counts });
+/** A match with exactly these roles, in this order. */
+function table(roles, o = {}) {
+  const counts = {};
+  for (const r of roles) counts[r] = (counts[r] ?? 0) + 1;
+  return toNight(cast(make({ n: roles.length, roles: counts, ...o }), roles));
+}
+const V = 'villager';
+const untilVote = (g) => { while (g.s.phase !== 'vote') g.next(true); return g; };
+
+test('a hand-made match may use any role: only impossible ones are refused', () => {
+  assert.deepEqual(roleProblems({ wolf: 1, villager: 7 }, 8), []);
+  assert.deepEqual(roleProblems({ wolf: 3, hunter: 1, tanner: 1, prince: 1, witch: 1, cupid: 1 }, 8), []);
+  assert.deepEqual(roleProblems({ villager: 8 }, 8), ['noWolf']);
+  assert.deepEqual(roleProblems({ wolf: 4, villager: 4 }, 8), ['wolves']);
+  assert.deepEqual(roleProblems({ wolf: 1, villager: 6 }, 8), ['total']);
+  assert.deepEqual(roleAdvice(only({ wolf: 2, seer: 1, villager: 5 }), 8), []); // the basic match of the rulebooks
+  const keys = (c, n) => roleAdvice(only(c), n).map((x) => x.k);
+  assert.deepEqual(keys({ wolf: 1, seer: 1, mason: 1, villager: 7 }, 10), ['wolvesOne', 'mason', 'easyVillage']);
+  assert.ok(keys({ wolf: 2, apprentice: 1, villager: 5 }, 8).includes('heir') && keys({ wolf: 2, villager: 6 }, 8).includes('seer'));
+});
+
+test('the random mix is valid, balanced and different every time', () => {
+  for (let n = 6; n <= 24; n++) {
+    const seen = new Set(), used = new Set();
+    for (let s = 0; s < 60; s++) {
+      const c = mixRoles(n, seeded(s * 100 + n));
+      assert.deepEqual(roleProblems(c, n), [], 'n=' + n);
+      assert.ok(c.villager >= 1 && c.mason !== 1 && Math.abs(powerOf(c)) <= 8, JSON.stringify(c));
+      seen.add(JSON.stringify(c));
+      ROLE_IDS.filter((r) => c[r]).forEach((r) => used.add(r));
+    }
+    assert.ok(seen.size > 8, `n=${n}: ${seen.size}`);
+    if (n >= 9) assert.equal(used.size, ROLE_IDS.length, 'every role comes up, n=' + n);
+  }
+});
+
+test('minion and masons know their people from the start', () => {
+  const deal = (seed) => make({ n: 9, seed, roles: { wolf: 2, minion: 1, mason: 2, villager: 4 } });
+  for (let seed = 1; seed < 20; seed++) {
+    const g = deal(seed), names = (r) => g.s.players.filter((x) => x.role === r).map((x) => x.name);
+    for (const x of g.s.players) {
+      const v = g.viewFor(x.id).me.news[0];
+      if (x.role === 'minion') assert.deepEqual([v.k, v.p.names], ['minion', names('wolf')]);
+      else if (x.role === 'mason') assert.deepEqual([v.k, v.p.names], ['masons', names('mason').filter((n) => n !== x.name)]);
+      else assert.equal(v, undefined);
+    }
+  }
+  const g = table(['wolf', 'minion', V, V, V]);
+  night(g); untilVote(g); voteAll(g, 'P0', 'P1');
+  assert.equal(g.s.winner, 'village'); // the minion alone does not keep the pack alive
+});
+
+test('witch: sees the prey, heals once, poisons once, one potion a night', () => {
+  let g = call(table(['wolf', 'witch', V, V, V, V, V]), 'wolf');
+  pick(g, 'P0', 'P2');
+  assert.equal(g.submit('P1', { a: 'pick', t: ['P3'] }), false, 'not her turn yet');
+  call(g, 'witch');
+  assert.deepEqual(g.viewFor('P1').task.prey, ['P2']);
+  assert.ok(!JSON.stringify(['P0', 'P2', 'P3'].map((id) => g.viewFor(id))).includes('"prey"'));
+  assert.ok(g.submit('P1', { a: 'pick', t: ['P3'] }) && g.submit('P1', { a: 'pick', t: [], heal: true }));
+  endNightQuietly(g);
+  assert.deepEqual(dead(g), []);
+  untilVote(g); g.next(true); g.next(true); // nobody votes
+  call(g, 'wolf'); pick(g, 'P0', 'P2'); call(g, 'witch');
+  assert.equal(g.submit('P1', { a: 'pick', t: [], heal: true }), false, 'that potion is finished');
+  pick(g, 'P1', 'P3'); endNightQuietly(g);
+  assert.deepEqual(dead(g), ['P2', 'P3']);
+  untilVote(g); g.next(true); g.next(true); call(g, 'village');
+  assert.equal(g.s.night.tasks.P1.kind, 'suspect'); // no potions left: she answers like the others
+  g = call(table(['wolf', 'witch', 'guard', V, V, V]), 'wolf');
+  pick(g, 'P0', 'P3'); call(g, 'guard'); pick(g, 'P2', 'P3'); call(g, 'witch');
+  assert.deepEqual(g.viewFor('P1').task.prey, []); // the guard was enough
+  assert.equal(g.submit('P1', { a: 'pick', t: [], heal: true }), false);
+  g = table(['wolf', 'witch', V, V, V], { mode: 'pass' });
+  assert.equal(g.viewFor('P1').task.prey, null);
+  assert.ok(g.submit('P1', { a: 'pick', t: [], heal: true }) && g.submit('P0', { a: 'pick', t: ['P1'] })); // in any order
+  g.next(true);
+  assert.deepEqual(dead(g), []);
+});
+/** Ends the night answering the compulsory questions. */
+function endNightQuietly(g) {
+  while (g.s.phase === 'night') {
+    if (!g.s.night.rest && g.s.night.calls[g.s.night.call] === 'village') for (const x of g.alive) { const t = g.s.night.tasks[x.id]; if (t.must) pick(g, x.id, t.targets[0]); }
+    g.next(true);
+  }
+}
+
+test('hunter: shoots when the pack or the vote kills, before anybody wins', () => {
+  let g = table(['wolf', 'hunter', V]);
+  night(g, ['P1']);
+  assert.equal(g.s.phase, 'dawn'); // one wolf and one villager: it would be over
+  assert.equal(g.viewFor('P2').players[1].role, 'hunter');
+  g.next();
+  assert.equal(g.s.phase, 'vengeance');
+  pick(g, 'P1', 'P0');
+  assert.deepEqual([g.s.phase, g.s.winner], ['end', 'village']);
+  g = table(['wolf', 'hunter', V, V, V, V]);
+  night(g, ['P1']); g.next(); pick(g, 'P1', 'P2');
+  assert.deepEqual([g.s.phase, g.s.outs, dead(g)], ['dawn', ['P2'], ['P1', 'P2']]);
+  g.next();
+  assert.equal(g.s.phase, 'day');
+  g = table(['wolf', 'hunter', V]);
+  night(g, ['P1']); g.next(); g.next(true); // did not shoot
+  assert.deepEqual([g.s.phase, g.s.winner], ['end', 'wolves']);
+  g = table(['wolf', 'hunter', V, V, V, V]);
+  night(g); untilVote(g); voteAll(g, 'P1', 'P0');
+  assert.equal(g.s.phase, 'vengeance');
+  pick(g, 'P1', 'P2');
+  assert.deepEqual([g.s.phase, g.s.outs], ['dusk', ['P1', 'P2']]);
+  g = call(table(['wolf', 'witch', 'hunter', V, V, V]), 'witch');
+  pick(g, 'P1', 'P2'); endNightQuietly(g); g.next();
+  assert.equal(g.s.phase, 'day', 'poison gives no time to shoot');
+});
+
+test('prince, tanner and apprentice', () => {
+  let g = table(['wolf', 'prince', V, V, V]);
+  night(g); untilVote(g); voteAll(g, 'P1', 'P0');
+  assert.deepEqual([g.s.phase, g.s.outs, g.publicView().spared, dead(g)], ['dusk', [], ['P1'], []]);
+  assert.equal(g.viewFor('P0').players[1].role, 'prince');
+  g.next(); night(g, ['P1']);
+  assert.deepEqual(dead(g), ['P1']);
+  g = table(['wolf', 'tanner', V, V, V]);
+  night(g); untilVote(g); voteAll(g, 'P1', 'P0');
+  assert.deepEqual([g.s.phase, g.s.winner], ['end', 'tanner']);
+  g = table(['wolf', 'tanner', V, V, V]);
+  night(g, ['P1']);
+  assert.notEqual(g.s.phase, 'end');
+  g = table(['wolf', 'seer', 'apprentice', V, V, V, V]);
+  assert.equal(g.s.night.tasks.P2.kind, 'suspect');
+  night(g, ['P1']); untilVote(g); g.next(true); g.next(true);
+  assert.deepEqual([g.p('P2').role, g.s.night.tasks.P2.kind, news(g, 'P2')], ['seer', 'see', ['promoted']]);
+});
+
+test('a person who narrates: the witch is told who was attacked', () => {
+  const g = table(['wolf', 'witch', 'hunter', V, V, V], { mode: 'narrator' });
+  g.narrate(['P0'], { a: 'pick', t: ['P2'] });
+  const step = g.nightSteps().find((x) => x.role === 'witch');
+  assert.deepEqual(step.task.prey, ['P2']);
+  g.next(true);
+  assert.deepEqual([g.s.phase, dead(g)], ['dawn', ['P2']]);
 });

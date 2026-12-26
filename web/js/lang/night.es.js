@@ -75,14 +75,15 @@ export default {
   setup: { one: 'Una noche', oneText: 'De 3 a 10 jugadores. Una noche, una votación y cartas que cambian de manos. Partidas de 10 minutos.', oneSingle: 'El dispositivo está en el centro de la mesa y llama a los roles en voz alta. Subid el volumen.', many: 'Como máximo {n} jugadores con estas reglas.' },
   presets: {
     custom: 'Personalizada', customText: 'Elige los roles uno por uno.', level1: 'fácil', level2: 'media', level3: 'difícil', none: 'Las partidas listas aparecen cuando sois al menos {n}.', random: 'Roles sorpresa: nadie sabe qué cartas hay.',
+    mixText: 'En cada partida, roles distintos: al azar, pero equilibrados. Los descubriréis jugando.',
     minutes: 'Minutos de debate',
     names: {
-      usual: 'Recomendada', simple: 'Sin adornos', spirits: 'Espíritus y bastón de mando', lovers: 'Corazones unidos', council: 'Dos alcaldes', pack: 'Manada hambrienta',
+      usual: 'Recomendada', simple: 'Sin adornos', spirits: 'Espíritus y bastón de mando', lovers: 'Corazones unidos', mix: 'Mezclada', potions: 'Pociones y escopetas', brothers: 'Hermanos y traidores', court: 'Intrigas en la corte', gallows: 'Ganas de horca', heirs: 'Paso del testigo', everyone: 'Todos a escena', pack: 'Manada hambrienta',
       first: 'La primera noche', moon: 'Luz de luna', lonely: 'Noche solitaria', dawn: 'El despertar del alba', confusion: 'Confusión', payback: 'Devolución', secret: 'Compañeros secretos', despair: 'Horas de desesperación', howl: 'La noche de los lobos', informed: 'Los informados',
       twilight: 'Alianza en el crepúsculo', revived: 'Resucitado', foe: 'Un adversario temible', unstable: 'Alianzas inestables', evil: 'Transformaciones malignas', trust: 'No os fieis de nadie', anarchy: 'Anarquía: luna llena', anarchy2: 'Anarquía: primera luz',
     },
   },
-  roleSetup: { problems: { nightTotal: 'Hacen falta 3 cartas más que jugadores.', nightWolf: 'Hace falta al menos un hombre lobo.', nightMason: 'Los masones van siempre en pareja.' } },
+  roleSetup: { problems: { nightTotal: 'Hacen falta 3 cartas más que jugadores.', nightWolf: 'Hace falta al menos un hombre lobo.' } },
   one: {
     cards: '{n} cartas de {m}: una por persona y 3 en el centro', night: 'La noche', day: 'El día', step: 'Llamada {n} de {m}', sleep: 'Duerme', sleepHelp: 'No te toca. Toca tú también alguna carta: así nadie sabe quién está despierto.', awake: 'Te toca',
     center: 'Carta {n}', centerTitle: 'En el centro', left: 'Un puesto hacia delante', right: 'Un puesto hacia atrás', skip: 'No hago nada', stop: 'Me paro aquí', closed: 'Ojos cerrados', changed: 'Esta era tu carta al principio. Durante la noche puede haber cambiado.', shield: 'escudo', token: 'artefacto', inPlay: 'Cartas en juego', unknown: 'Los roles en juego son secretos.',

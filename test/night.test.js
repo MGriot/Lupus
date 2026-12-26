@@ -47,7 +47,7 @@ test('every ready-made match has 3 more cards than players and is playable', () 
   assert.deepEqual([...new Set(nightPresets(10).concat(nightPresets(3), nightPresets(4)).flatMap((p) => Object.keys(p.roles ?? {})))].sort(), [...NIGHT_IDS].sort()); // every role is in some match
   for (const rules of ['classic', 'twisted']) for (const n of range(minFor(rules), 25)) {
     assert.ok(presetsFor(rules, n).length >= 1);
-    for (const p of presetsFor(rules, n)) assert.deepEqual(roleProblems(p.roles, n), [], `${p.id} for ${n}`);
+    for (const p of presetsFor(rules, n)) if (!p.draw) assert.deepEqual(roleProblems(p.roles, n), [], `${p.id} for ${n}`);
   }
   assert.equal(resolve('one', 8, { preset: 'first' }).preset, 'confusion'); // not available for 8: falls back
 });
