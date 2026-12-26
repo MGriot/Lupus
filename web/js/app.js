@@ -4,10 +4,10 @@ import { OneNight } from './night.js';
 import { ARTIFACTS, CALLS, CENTER, NIGHT, NIGHT_IDS } from './night-rules.js';
 import { RULES, customFrom, fit, maxOf, maxPlayersFor, minFor, presetsFor, resolve, roleIds, rolesToDeal, spanOf, tweak } from './presets.js';
 import { Room, cleanName, randomId } from './room.js';
-import { BALLOTS, EVENTS, ROLES, ROLE_IDS, TURNS } from './rules.js';
+import { BALLOTS, EVENTS, NIGHTS, ROLES, ROLE_IDS, TURNS } from './rules.js';
 import { detectLang, find, lang, languages, setLang, storyText, t } from './i18n.js';
-import { canVibrate, hush, music, musicBeat, onVoice, play, prefs, setPref, signal, speak, unlock, voices, voiceState } from './audio.js';
-import { momentOf, soundFor } from './score.js';
+import { buzz, canVibrate, hush, music, musicBeat, onVoice, play, prefs, setPref, speak, unlock, voices, voiceState } from './audio.js';
+import { castOf, momentOf, soundFor } from './score.js';
 import { icon, scene } from './icons.js';
 import { qrcode } from './vendor/qrcode.js';
 
@@ -130,6 +130,7 @@ function matchPicker(rules, n, plan, minutes) {
     ${plan.presets.map((p) => item(p.id, `${level(p)} ${forHowMany(rules, p.id)}`, ...(p.draw ? [`<span>${randomText(p)}</span>`] : [chips(p.roles), glance(p.roles)]))).join('')}</div>
     ${rules === 'one' ? stepper('talkTime', minutes, T('presets.minutes')) : ''}`;
 }
+const eyesPicker = (now) => `<h2>${T('eyes.title')}</h2><div class="trio">${NIGHTS.map((x) => choice('eyes', x, now === x, T('eyes.' + x), T(`eyes.${x}Text`))).join('')}</div>`;
 const ballotPicker = (now) => `<h2>${T('ballot.title')}</h2><div class="trio">${BALLOTS.map((b) => choice('ballot', b, now === b, T('ballot.' + b), T(`ballot.${b}Text`))).join('')}</div>`;
 /** Every role of these rules, team by team. Only an impossible match is refused: the rest is advice. */
 function roleEditor(rules, plan, n) {
@@ -163,11 +164,11 @@ function lobby(v) {
   const n = v.players.length, isHost = !!room;
   const list = `<h2>${T('lobby.players', { n })}</h2><div class="cards wide">${v.players.map((p) => `<div class="card still"><span class="face">${esc([...p.name][0]?.toUpperCase())}</span><span class="who"><b>${esc(p.name)}</b><small>${[p.id === v.me?.id && T('you'), p.id === v.hostId && T('host'), p.bot && T('bot'), !p.on && T('offline')].filter(Boolean).join(' · ')}</small></span>
     ${isHost && p.id !== v.hostId ? `<button class="round" data-do="kick" data-x="${p.id}" aria-label="${T('lobby.remove', { name: p.name })}">${icon('close')}</button>` : ''}</div>`).join('')}</div>`;
-  if (!isHost) return page(top(T('lobby.title'), { back: 'askLeave' }), `<p class="lead">${T('lobby.wait')}</p><p><b>${T('setup.' + v.opts.rules)}</b> · ${T('rules.exactly', { n })}${v.plan.preset ? ` · ${presetName(v.plan.preset)}` : ''}<br><small class="dim">${T('ballot.title')} ${T('ballot.' + v.opts.ballot)}</small></p>${v.plan.roles ? chips(v.plan.roles) : ''}${list}<button class="link" data-do="sheet" data-x="rules">${T('home.rules')}</button><p class="dim">${T('join.hint')}</p>`);
+  if (!isHost) return page(top(T('lobby.title'), { back: 'askLeave' }), `<p class="lead">${T('lobby.wait')}</p><p><b>${T('setup.' + v.opts.rules)}</b> · ${T('rules.exactly', { n })}${v.plan.preset ? ` · ${presetName(v.plan.preset)}` : ''}<br><small class="dim">${v.opts.rules === 'one' ? '' : `${T('eyes.title')} ${T('eyes.' + v.opts.eyes)}<br>`}${T('ballot.title')} ${T('ballot.' + v.opts.ballot)}</small></p>${v.plan.roles ? chips(v.plan.roles) : ''}${list}<button class="link" data-do="sheet" data-x="rules">${T('home.rules')}</button><p class="dim">${T('join.hint')}</p>`);
   const few = n < v.min, many = n > v.max;
   return page(top(T('lobby.title'), { back: 'askClose' }), `<div class="split"><div>${connectBox()}</div><div>${list}${btn('addBot', T('lobby.addBot'))}
     ${rulesPicker('denRules', v.opts.rules)}
-    ${few ? note(T('presets.none', { n: v.min })) : many ? '' : matchPicker(v.opts.rules, n, v.plan, v.opts.minutes)}${ballotPicker(v.opts.ballot)}</div></div>`,
+    ${few ? note(T('presets.none', { n: v.min })) : many ? '' : matchPicker(v.opts.rules, n, v.plan, v.opts.minutes)}${v.opts.rules === 'one' ? '' : eyesPicker(v.opts.eyes)}${v.opts.narrator === 'app' && !prefs.voice && (v.opts.rules === 'one' || v.opts.eyes === 'closed') ? note(T('eyes.needVoice'), 'warn') : ''}${ballotPicker(v.opts.ballot)}</div></div>`,
   btn('startDen', few ? T('lobby.need', { n: v.min }) : many ? T('setup.many', { n: v.max }) : T('lobby.start'), { cls: 'main', off: room.problems.length > 0 }));
 }
 
@@ -195,11 +196,15 @@ const pickAct = (t, extra = {}) => ({ a: 'pick', t, ...extra });
 
 /** Den: whose call it is, and what comes next. */
 const turnIcon = (call) => icon(call === 'village' ? 'villager' : call);
-const turns = (v) => (!v.night?.calls ? '' : `<ol class="turns" aria-label="${T('turn.step', { n: v.night.n, m: v.night.of })}">${v.night.calls.map((c, i) => {
+const turns = (v) => (!v.night?.calls || v.night.eyes === 'open' ? '' : `<ol class="turns" aria-label="${T('turn.step', { n: v.night.n, m: v.night.of })}">${v.night.calls.map((c, i) => {
   const now = !v.night.rest && i === v.night.n - 1;
   return `<li class="${now ? 'now' : i < v.night.n ? 'past' : ''}" ${now ? 'aria-current="step"' : ''}>${turnIcon(c)}<small>${T('turn.who.' + c)}</small></li>`;
 }).join('')}</ol>`);
 const answerOf = (v) => (v.pick?.answer ? note(`<p class="lead">${T('news.' + v.pick.answer.k, v.pick.answer.p)}</p>`, 'private') : '');
+
+/** Night with closed eyes, and it is somebody else's call: the screen goes dark. One night is always played like this. */
+const asleep = (v) => !table && v?.phase === 'night' && !!v.me && !v.card && (v.one ? !v.task : v.night?.eyes !== 'open' && v.task?.kind === 'wait' && !v.offer);
+const shutEyes = () => `<div class="cover">${icon('shut', 'emblem')}<h2>${T('eyes.shut')}</h2><p class="dim">${T('eyes.shutHelp')}</p></div>`;
 
 /** What the player can do at night. */
 function nightPart(v) {
@@ -212,12 +217,8 @@ function nightTask(v) {
   const p = v.pick, picked = p?.t ?? [], pack = me.pack.map((id) => nameOf(v, id));
   const event = v.packEvent ? note(`<h3>${T('ev.' + v.packEvent + '.name')}</h3><p>${T('ev.' + v.packEvent + '.text')}</p>`, 'event') : '';
   const offer = v.offer ? note(`<h3>${T('ev.traitor.name')}</h3><p>${v.offer.yes === null ? T('task.offer') : T(v.offer.yes ? 'task.offerYes' : 'task.offerNo')}</p><div class="two">${btn('offer', T('task.yes'), { x: '1', cls: v.offer.yes === true ? 'on' : '' })}${btn('offer', T('task.no'), { cls: v.offer.yes === false ? 'on' : '' })}</div>`, 'event') : '';
-  if (k.kind === 'wait' && !v.offer) {
-    if (v.night.rest) return `${turns(v)}<h2>${T('turn.pause')}</h2><p class="dim">${T('turn.pauseHelp')}</p>${answerOf(v)}`;
-    const alive = v.players.filter((x) => x.alive).map((x) => x.id); // everybody has something to tap, so nobody can tell who is playing
-    return `${turns(v)}<h2>${T('turn.wait')}</h2><p class="dim">${T('turn.waitHelp')}</p>${answerOf(v)}${cards(v, { can: alive, only: alive, picked: A.sel, act: 'oneSel' })}`;
-  }
-  const mine = v.night?.calls ? `${turns(v)}<p class="yours">${T('turn.yours')}</p>` : '';
+  if (k.kind === 'wait' && !v.offer) return `<h2>${T('turn.pause')}</h2><p class="dim">${T('turn.pauseHelp')}</p>${answerOf(v)}`;
+  const mine = turns(v);
   if (k.kind === 'wait') return mine + offer;
   if (k.kind === 'idle') return `${mine}${event}<h2>${T('task.idle')}</h2><p>${T('task.idle_' + k.why)}</p>${pack.length ? `<p class="dim">${T('task.pack', { names: pack })}</p>` : ''}${cards(v, { only: v.players.filter((x) => x.alive).map((x) => x.id) })}`;
   if (!k.targets) return `<h2>${T('task.sleep')}</h2>`;
@@ -226,10 +227,12 @@ function nightTask(v) {
   const marks = {};
   for (const [w, q] of Object.entries(v.packPicks ?? {})) for (const id of q.t) marks[id] = (marks[id] ? marks[id] + ', ' : '') + '← ' + esc(nameOf(v, w)) + (k.bite && q.bite ? ` (${T('task.bite')})` : '');
   if (p?.sniff && !sniffing) marks[p.sniff] = (marks[p.sniff] ?? '') + ' ' + T('task.sniff');
+  // with open eyes every screen shows the same people, so that a glance at the neighbour's says little
+  const shown = v.night?.eyes === 'open' && k.kind !== 'consult' ? v.players.filter((x) => x.alive).map((x) => x.id) : k.targets;
   const kindSwitch = k.bite ? `<div class="two">${btn('bite', T('task.kill'), { cls: !A.bite ? 'on' : '' })}${btn('bite', T('task.bite'), { x: '1', cls: A.bite ? 'on' : '' })}</div>`
     : k.sniff ? `<div class="two">${btn('mode', T('task.prey'), { x: 'prey', cls: sniffing ? '' : 'on' })}${btn('mode', T('task.sniff'), { x: 'sniff', cls: sniffing ? 'on' : '' })}</div>` : '';
   return `${mine}${event}${offer}<h2>${T('task.' + (k.kind === 'hunt' && k.n === 2 ? 'hunt2' : k.kind))}</h2><p class="dim">${T(`task.${k.kind}Help`)}${pack.length ? ` ${T('task.pack', { names: pack })}` : ''}</p>${kindSwitch}${answerOf(v)}
-    ${cards(v, { can: p?.done ? [] : k.targets, only: k.targets, picked: sniffing ? [p?.sniff] : picked, marks })}
+    ${cards(v, { can: p?.done ? [] : shown, only: shown, picked: sniffing ? [p?.sniff] : picked, marks })}
     ${k.confirm && !p?.done ? btn('confirmPick', picked.length ? `${T('confirm')}: ${esc(nameOf(v, picked[0]))}` : T('task.chooseFirst'), { cls: 'main', off: !picked.length }) : ''}`;
 }
 
@@ -295,8 +298,7 @@ function oneNight(v) {
   if (A.selAt !== place) { A.selAt = place; A.sel = []; }
   const step = `<p class="dim">${v.night.n ? T('one.step', { n: v.night.n, m: v.night.of }) : ''}</p>`, news = newsList(v.me?.news ?? []);
   if (table && !v.task) return `<div class="cover">${icon('mask', 'emblem')}<h2>${T('one.closed')}</h2></div>`;
-  // Everybody sees the same kind of screen and may tap it, so nobody can tell who is awake.
-  if (!v.task) return `${step}<h2>${T('one.sleep')}</h2><p class="dim">${T('one.sleepHelp')}</p>${cards(v, { can: ids, picked: A.sel, act: 'oneSel' })}${centerCards(['c0', 'c1', 'c2'], A.sel, 'oneSel')}${news}`;
+  if (!v.task) return shutEyes();
   const k = v.task, center = k.targets.some((x) => /^c\d$/.test(x)), people = k.targets.some((x) => ids.includes(x)), more = k.more && find(`one.ask.${k.kind}More`) ? 'More' : '';
   if (k.done) return `${step}<h2>${T('one.awake')}: ${roleName(k.role)}</h2>${news}`;
   return `${step}<h2>${T('one.awake')}: ${roleName(k.role)}</h2>${k.more || v.me.news.length ? news : ''}<p class="lead">${T(`one.ask.${k.kind}${more}`)}</p>
@@ -344,7 +346,7 @@ function denGame(v) {
   const right = `${v.me ? `<button class="round" data-do="sheet" data-x="role" aria-label="${T('ctl.role')}">${icon('mask')}</button>` : ''}<button class="round" data-do="sheet" data-x="diary" aria-label="${T('ctl.diary')}">${icon('book')}</button>`;
   const head = top(phaseTitle(v), { back: v.phase === 'end' ? null : isHost ? 'askClose' : 'askLeave', right });
   if (v.card) return head + eventCard(v, isHost ? btn('next', T('go'), { cls: 'main' }) : '');
-  const body = narrating ? `<div class="read"><small>${T('nar.read')}</small>${story(v)}</div>${narratorPart(v)}` : `${story(v)}${gamePart(v)}`;
+  const body = narrating ? `<div class="read"><small>${T('nar.read')}</small>${story(v)}</div>${narratorPart(v)}` : `${story(v)}${asleep(v) ? shutEyes() : gamePart(v)}`;
   const foot = isHost ? lead(v) : ['dawn', 'dusk', 'end'].includes(v.phase) ? `<p class="dim">${T('ctl.waitHost')}</p>` : '';
   return page(head, (A.status === 'lost' ? note(T('join.lost'), 'warn') : '') + timerBar(v) + body, foot);
 }
@@ -365,8 +367,8 @@ const privateNews = (v) => {
 function narratorPart(v) {
   if (v.phase === 'end') return gamePart(v);
   if (v.one) return `${v.phase === 'night' ? `<p class="dim">${T('one.step', { n: v.night.n, m: v.night.of })}</p>` : v.phase === 'deal' ? note(T('ctl.waitAll')) : ''}${v.phase === 'day' ? saidList(v) : ''}${cards(v)}<details><summary>${T('nar.overview')} · ${T('nar.secret')}</summary>${overview(v)}</details>`;
-  const picks = v.narrator.picks;
-  const chosen = picks ? `<h3>${T('nar.everyone')}</h3><div class="list">${v.players.filter((p) => p.alive && room.game.viewFor(p.id).task?.targets).map((p) => `<div class="row line"><b class="grow">${esc(p.name)}</b><span class="dim">${T(picks[p.id]?.t.length || picks[p.id]?.heal ? 'nar.ready' : 'nar.waiting')}</span></div>`).join('')}</div>` : '';
+  const doing = (p) => room.game.viewFor(p.id), chose = (p) => { const { pick } = doing(p); return !!(pick?.t.length || pick?.heal); };
+  const chosen = v.narrator.picks ? `<h3>${T('nar.everyone')}</h3><div class="list">${v.players.filter((p) => p.alive && doing(p).task?.targets).map((p) => `<div class="row line"><b class="grow">${esc(p.name)}</b><span class="dim">${T(chose(p) ? 'nar.ready' : 'nar.waiting')}</span></div>`).join('')}</div>` : '';
   const ev = v.narrator.event && ['night', 'day'].includes(v.phase) ? note(`<h3>${T(`ev.${v.narrator.event}.name`)}</h3><p>${T(`ev.${v.narrator.event}.text`)}</p>`, 'event') : '';
   const mid = v.phase === 'night' ? turns(v) + (v.night?.rest ? '' : chosen) : v.phase === 'deal' ? note(T('ctl.waitAll')) : gamePart(v);
   return `${ev}${mid}<details><summary>${T('nar.overview')} · ${T('nar.secret')}</summary>${overview(v)}${privateNews(v)}</details>`;
@@ -569,8 +571,9 @@ function draw() {
   }
   const v = currentView();
   const mood = v && DAY.includes(v.phase) && !(table && table.stage === 'cover' && table.queue.length) ? 'day' : 'night';
-  if (document.body.className !== mood || !lastHtml) {
-    document.body.className = mood;
+  const look = mood + (asleep(v) ? ' asleep' : '');
+  if (document.body.className !== look || !lastHtml) {
+    document.body.className = look;
     $('meta[name=theme-color]').content = mood === 'day' ? '#f3efe4' : '#0d1b22';
     window.LupusNative?.theme(mood === 'day');
   }
@@ -597,7 +600,7 @@ function draw() {
   narrate(v);
   alertTurn(v);
   cues(v);
-  music(momentOf(v, narratorStep(v)));
+  music(momentOf(v, narratorStep(v)), castOf(v));
 }
 /** The role that a narrator with a single device is calling now. */
 function narratorStep(v) {
@@ -642,6 +645,7 @@ let before = {};
 function cues(v) {
   const now = {
     people: room && v.phase === 'lobby' ? v.players.filter((p) => p.on !== false).length : null,
+    said: (room || table) && v?.phase === 'day' && !v.one ? Object.keys(v.claims ?? {}).length : null,
     votes: room && v.phase === 'vote' && v.vote ? v.vote.done : null,
     turn: (room || table) && v?.phase === 'chain' ? v.chain.turn : null,
     step: table && v?.phase === 'night' && narratorStep(v) ? table.step : null,
@@ -649,19 +653,21 @@ function cues(v) {
   const was = before, both = (k) => was[k] !== null && was[k] !== undefined && now[k] !== null && was[k] !== now[k];
   before = now;
   if (both('people')) play(now.people > was.people ? 'knock' : 'leave');
+  if (both('said') && now.said > was.said) play('gossip');
   if (both('votes') && now.votes > was.votes) play('ballot');
   if (both('turn')) play('chain');
   if (both('step')) play(momentOf(v, narratorStep(v)));
 }
-/** Each player on their own device: a buzz when a call opens, and when something waits for them. */
+/** Each player on their own device: one buzz whenever a phase or a call begins, the same for everybody, so it tells nothing. */
 function alertTurn(v) {
   if (table || !v || v.phase === 'lobby') { lastTurn = ''; return; }
-  const n = v.night, key = [v.phase, v.round, v.card, n?.n, n?.rest, v.vote?.kind, v.chain?.turn].join();
+  const n = v.night, key = [v.phase, v.round, n?.n, v.vote?.kind].join();
   if (key === lastTurn) return;
   const first = lastTurn === '';
   lastTurn = key;
-  if (first || v.card) return;
-  if (v.phase === 'night' && n) { if (!n.rest && signal((!!v.task && v.task.kind !== 'wait') || !!v.offer, momentOf(v), nthCall(v)) && room) play(momentOf(v), nthCall(v)); } else if (v.me && ((v.phase === 'vote' && v.me.alive && (v.one || v.vote.voters.includes(v.me.id))) || v.chain?.turn === v.me.id || (['lastpick', 'vengeance'].includes(v.phase) && v.accused === v.me.id))) signal(true);
+  if (first) return;
+  buzz();
+  if (n?.n && !n.rest) { if (room || !canVibrate()) play(momentOf(v), nthCall(v)); } else if (!room && !canVibrate()) play('turn');
 }
 
 let saveTimer = null;
@@ -767,7 +773,7 @@ const reset = () => { hush(); room = null; table = null; A.screen = 'home'; A.sh
 
 const DO = {
   lang(x) { setLang(x); },
-  pref(x) { setPref(x, !prefs[x]); if (prefs[x]) ({ voice: () => speak(t('settings.sample')), effects: () => play('turn'), vibrate: () => signal(true) })[x]?.(); },
+  pref(x) { setPref(x, !prefs[x]); if (prefs[x]) ({ voice: () => speak(t('settings.sample')), effects: () => play('turn'), vibrate: buzz })[x]?.(); },
   testVoice() { speak(t('settings.sample'), true); },
   rulesTab(x) { A.tab = x; },
   rulesN(x) { A.rulesN = rulesCount() + Number(x); },
@@ -805,6 +811,7 @@ const DO = {
   addBot() { room.addBot(); },
   kick(x) { room.remove(x); },
   denRules(x) { room.setRules(x); },
+  eyes(x) { room.setEyes(x); },
   ballot(x) { if (room) room.setBallot(x); else A.form.ballot = x; },
   startDen() { A.revealed = false; room.start(); },
   refresh() { tell({ t: 'info' }); A.sheet = null; },
@@ -849,7 +856,7 @@ const DO = {
     const o = { players: A.form.names.map((name, i) => ({ id: 's' + i, name })), roles, mode: kind, ballot: kind === 'pass' ? A.form.ballot : 'open' };
     table = {
       kind, minutes: 5, outs: 1, seq: 0, queue: [],
-      game: one ? new OneNight({ ...o, draw, times: { discuss: A.form.minutes * 60 } }) : new Game({ ...o, twisted: A.form.rules === 'twisted' }),
+      game: one ? new OneNight({ ...o, draw, times: { discuss: A.form.minutes * 60 } }) : new Game({ ...o, draw, twisted: A.form.rules === 'twisted' }),
     };
     save();
   },

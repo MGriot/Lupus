@@ -113,6 +113,10 @@ export const GIFTS = ['shield', 'extravote', 'clue', 'safenight'];
 
 /** Den, at night: who is called and for how many seconds. A call lasts the same when nobody can answer it. */
 export const TURNS = { cupid: 20, wolf: 25, guard: 15, witch: 20, seer: 20, medium: 15, village: 20 };
+/** Night with open eyes: everybody answers at once, then once more if there is a witch, who must know the prey. */
+export const OPEN_TURNS = { all: 45, again: 25 };
+/** How a den spends the night: 'closed' eyes and one call after the other, or 'open' eyes and all together. */
+export const NIGHTS = ['closed', 'open'];
 /** What the others learn about a vote: who chose whom, only the totals, or only who leaves. */
 export const BALLOTS = ['open', 'count', 'secret'];
 

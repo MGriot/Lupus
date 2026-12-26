@@ -2,11 +2,12 @@
 // State (`this.s`) is plain JSON so a game can be saved and restored.
 // It never produces sentences: only keys and parameters, translated on each device.
 
-import { ROLES, EVENTS, EVENT_CHANCE, GIFTS, TIMES, TURNS, roleProblems } from './rules.js';
+import { ROLES, EVENTS, EVENT_CHANCE, GIFTS, OPEN_TURNS, TIMES, TURNS, roleProblems } from './rules.js';
 import { botAct } from './bots.js';
 
 /** The call in which each kind of night task is done. */
 const TURN_OF = { hunt: 'wolf', idle: 'wolf', guard: 'guard', see: 'seer', consult: 'medium', brew: 'witch', link: 'cupid', suspect: 'village', immune: 'village' };
+const HURRY = 6000; // with open eyes: what is left once everybody has chosen, to change one's mind
 const count = (list) => list.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map());
 
 export class Game {
@@ -15,6 +16,7 @@ export class Game {
    * @param {{id:string,name:string,bot?:boolean}[]} o.players
    * @param {Record<string,number>} o.roles      how many of each role
    * @param {'online'|'pass'|'narrator'} o.mode  who drives the choices
+   * @param {'closed'|'open'} o.eyes            den: one call after the other, or everybody at once
    * @param {boolean} o.twisted                  random events on or off
    * @param {boolean} o.autoTalk                 open the vote when the discussion time is over
    * @param {'open'|'count'|'secret'} o.ballot  what is told about votes
@@ -32,9 +34,11 @@ export class Game {
       twisted: !!o.twisted,
       autoTalk: o.autoTalk ?? true,
       ballot: o.ballot ?? 'open',
+      eyes: o.eyes ?? 'closed',
       force: o.force ?? {},
       times: { ...TIMES, ...o.times },
       start: { ...o.roles },
+      cast: o.draw ? null : Object.keys(o.roles).filter((r) => o.roles[r]), // the roles dealt, if they were agreed in the open
       players: o.players.map((p, i) => ({
         id: p.id, name: p.name, bot: !!p.bot, role: deck[i], first: deck[i],
         alive: true, on: true, offAt: 0, auto: false, cause: null, round: 0,
@@ -168,9 +172,14 @@ export class Game {
     if (event === 'lonewolf') s.night.lone = this.pick(this.wolves).id;
     if (event === 'traitor') s.night.offer = { to: this.pick(this.others).id, yes: null };
     for (const x of this.alive) s.night.tasks[x.id] = this.taskFor(x);
-    this.tell(s.round === 1 ? 'night1' : 'night');
+    const shut = s.mode === 'online' && s.eyes !== 'open';
+    this.tell((shut ? 'shut' : 'night') + (s.round === 1 ? '1' : ''));
     if (s.mode === 'online') {
-      const calls = Object.keys(TURNS).filter((k) => k === 'wolf' || k === 'village' || (this.called(k)
+      // The village question is for everybody, so that it does not tell who has a power. Its answers are kept apart.
+      s.night.poll = event === 'immunity' || immunity ? 'immune' : 'suspect';
+      s.night.answers = {};
+      for (const [id, t] of Object.entries(s.night.tasks)) if (t.must) s.night.tasks[id] = { kind: 'sleep' };
+      const calls = !shut ? ['all', ...(this.called('witch') ? ['again'] : [])] : Object.keys(TURNS).filter((k) => k === 'wolf' || k === 'village' || (this.called(k)
         && (k !== 'cupid' || s.round === 1) && (k !== 'medium' || this.consultable.length)));
       Object.assign(s.night, { calls, call: -1, rest: true }); // first a pause, so that everybody settles down
       this.timer(s.times.settle);
@@ -189,9 +198,9 @@ export class Game {
     }
     Object.assign(n, { call: n.call + 1, rest: false });
     s.seq++;
-    if (n.calls[n.call] === 'witch') n.fate = this.fate(); // from now on ties are settled: she must see the real prey
+    if (['witch', 'again'].includes(n.calls[n.call])) n.fate = this.fate(); // from now on ties are settled: she must see the real prey
     this.tell('call_' + n.calls[n.call]);
-    this.timer(TURNS[n.calls[n.call]]);
+    this.timer(this.nightSpan());
     this.scheduleBots();
   }
   /** This role is called at night in this match, whoever is still alive. */
@@ -201,8 +210,31 @@ export class Game {
     const n = this.s.night;
     if (!n.calls) return true;
     if (n.rest) return false;
-    const call = n.calls[n.call];
-    return (what !== 'offer' && TURN_OF[n.tasks[id].kind] === call) || (what !== 'task' && call === 'village' && n.offer?.to === id);
+    const call = n.calls[n.call], open = !!OPEN_TURNS[call];
+    return (what !== 'offer' && (open || (call === 'village' && !!n.poll) || TURN_OF[n.tasks[id].kind] === call))
+      || (what !== 'task' && n.call === n.calls.length - 1 && n.offer?.to === id);
+  }
+  /** Is this player answering the village question, instead of using a power? */
+  polled(id) {
+    const n = this.s.night;
+    if (!n.poll || n.rest) return false;
+    const call = n.calls[n.call], { kind } = n.tasks[id];
+    return OPEN_TURNS[call] ? kind === 'sleep' || (kind === 'brew') !== (call === 'again') : call === 'village';
+  }
+  /** What this player has to do right now, and where the answer goes. */
+  taskNow(id) {
+    const { poll, tasks } = this.s.night;
+    return this.polled(id)
+      ? { kind: poll, targets: this.alive.map((o) => o.id).filter((o) => poll === 'immune' || o !== id), n: 1, must: true }
+      : tasks[id];
+  }
+  pickNow(id) { return this.bookOf(id)[id]; }
+  bookOf(id) { return this.polled(id) ? this.s.night.answers : this.s.night.picks; }
+  /** Everybody who was asked the village question tonight. */
+  get asked() {
+    const { poll, calls, tasks } = this.s.night;
+    if (!poll) return [];
+    return Object.keys(tasks).filter((id) => calls.at(-1) !== 'all' || tasks[id].kind === 'sleep');
   }
 
   /** Dead players voted out so far: the only ones a medium can ask about. */
@@ -262,13 +294,14 @@ export class Game {
     const s = this.s, { tasks, picks, event } = s.night;
     const of = (kind) => Object.keys(tasks).filter((id) => tasks[id].kind === kind);
     const chosen = (id) => picks[id]?.t ?? [];
+    const village = (kind) => (s.night.poll === kind ? Object.values(s.night.answers).flatMap((a) => a.t) : of(kind).flatMap(chosen));
 
     // 1. lovers
     for (const id of of('link')) {
       if (chosen(id).length === 2) this.link(id, chosen(id));
     }
     // 2. the pack, the guard and the amulet
-    const hunters = of('hunt'), amulet = event === 'immunity' ? this.top(of('immune').flatMap(chosen), 1)[0] : null;
+    const hunters = of('hunt'), amulet = event === 'immunity' ? this.top(village('immune'), 1)[0] : null;
     const fate = s.night.fate ?? this.fate(), bitten = fate.bitten === amulet ? null : fate.bitten;
     let prey = fate.prey.filter((id) => id !== amulet);
     // 3. the witch: one potion a night, each once in the whole game
@@ -278,9 +311,9 @@ export class Game {
       else if (chosen(id).length) { poisoned.push(...chosen(id)); s.potions.poison = false; }
     }
     // 4. a missing survey answer costs the life of whoever was really there
-    const silent = Object.keys(tasks).filter((id) => {
+    const silent = s.mode !== 'online' ? [] : (s.night.poll ? this.asked : Object.keys(tasks).filter((id) => tasks[id].must)).filter((id) => {
       const x = this.p(id);
-      return tasks[id].must && s.mode === 'online' && !chosen(id).length && !x.bot && !x.auto && x.on;
+      return !(s.night.poll ? s.night.answers : picks)[id]?.t.length && !x.bot && !x.auto && x.on;
     });
     // 5. knowledge (roles as they were during the night)
     for (const id of [...of('see'), ...of('consult')]) {
@@ -293,7 +326,7 @@ export class Game {
       const nose = this.top(hunters.map((id) => picks[id]?.sniff).filter(Boolean), 1)[0];
       if (nose) for (const w of this.wolves) this.give(w.id, 'sniffed', { name: this.p(nose).name, role: this.p(nose).role });
     }
-    const survey = of('suspect').flatMap(chosen);
+    const survey = village('suspect');
     // 6. deaths, then changes of side for whoever survived
     s.outs = [...this.kill(prey, 'wolves'), ...this.kill(poisoned, 'poison'), ...this.kill(silent, 'survey')];
     if (bitten && this.p(bitten).alive) this.convert(bitten, 'bitten');
@@ -573,8 +606,8 @@ export class Game {
     if (s.phase === 'deal') return s.players.every((x) => !this.present(x) || s.acks.includes(x.id));
     if (s.phase === 'night') {
       return this.alive.every((x) => {
-        const t = s.night.tasks[x.id];
-        return !t.targets || t.optional || !this.awake(x.id, 'task') || !this.present(x) || (s.night.picks[x.id]?.t.length ?? 0) > 0;
+        const t = this.taskNow(x.id);
+        return !t.targets || t.optional || !this.awake(x.id, 'task') || !this.present(x) || (this.pickNow(x.id)?.t.length ?? 0) > 0;
       });
     }
     if (s.phase === 'vote') {
@@ -679,7 +712,12 @@ export class Game {
     if (!x.alive) return false;
 
     switch (s.phase) {
-      case 'night': return this.submitNight(x, m, targets);
+      case 'night': {
+        if (!this.submitNight(x, m, targets)) return false;
+        const { calls, call, rest } = s.night;
+        if (calls && !rest && calls[call] === 'all' && this.allChosen()) s.deadline = Math.min(s.deadline, this.now() + HURRY);
+        return true;
+      }
       case 'dawn':
         if (m.a !== 'gift' || s.suspect?.id !== id || s.suspect.chosen !== null || ![0, 1].includes(m.i)) return false;
         this.openGift(m.i);
@@ -709,7 +747,7 @@ export class Game {
   }
 
   submitNight(x, m, targets) {
-    const n = this.s.night, task = n.tasks[x.id], old = n.picks[x.id];
+    const n = this.s.night, task = this.taskNow(x.id), book = this.bookOf(x.id), old = book[x.id];
     if (m.a === 'offer') {
       if (n.offer?.to !== x.id || !this.awake(x.id, 'offer')) return false;
       n.offer.yes = !!m.yes;
@@ -720,11 +758,11 @@ export class Game {
       if (task.kind === 'brew' && m.heal) {
         const prey = this.preyNow();
         if (!task.heal || (prey && !prey.length)) return false;
-        n.picks[x.id] = { t: [], heal: true };
+        book[x.id] = { t: [], heal: true };
         return true;
       }
       if (targets.length > task.n || targets.some((t) => !task.targets.includes(t))) return false;
-      n.picks[x.id] = {
+      book[x.id] = {
         t: targets,
         bite: !!(task.bite && m.bite),
         sniff: task.sniff && task.targets.includes(m.sniff) ? m.sniff : null,
@@ -782,13 +820,13 @@ export class Game {
   // ---------- what each device may see ----------
   nightSpan() {
     const { calls, call, rest } = this.s.night ?? {}, t = this.s.times;
-    return !calls ? t.night : call < 0 ? t.settle : rest ? t.rest : TURNS[calls[call]];
+    return !calls ? t.night : call < 0 ? t.settle : rest ? t.rest : TURNS[calls[call]] ?? OPEN_TURNS[calls[call]];
   }
   /** Public facts only. */
   publicView() {
     const s = this.s, over = s.phase === 'end';
     const v = {
-      phase: s.phase, round: s.round, seq: s.seq, story: s.story, mode: s.mode, twisted: s.twisted, ballot: s.ballot,
+      phase: s.phase, round: s.round, seq: s.seq, story: s.story, mode: s.mode, twisted: s.twisted, ballot: s.ballot, cast: s.cast ?? null,
       left: s.deadline ? Math.max(0, s.deadline - this.now()) : null,
       total: (s.card ? s.times.card : { night: this.nightSpan(), vote: s.times.vote, chain: s.times.chain, lastpick: s.times.pick, vengeance: s.times.pick, day: s.talkTotal }[s.phase] ?? 0) * 1000,
       card: s.card?.id ?? null,
@@ -802,7 +840,7 @@ export class Game {
     };
     if (s.phase === 'night' && s.night.calls) {
       const { calls, call, rest } = s.night;
-      v.night = { calls, n: call + 1, of: calls.length, call: calls[call] ?? null, rest };
+      v.night = { eyes: s.eyes ?? 'closed', calls, n: call + 1, of: calls.length, call: calls[call] ?? null, rest };
     }
     if (['dawn', 'dusk', 'end'].includes(s.phase)) v.outs = s.outs;
     if (s.phase === 'dawn') { v.note = s.dawn.note; v.favour = !!s.suspect; }
@@ -838,11 +876,11 @@ export class Game {
       news: s.news[id] ?? [],
     };
     if (s.phase === 'night' && x.alive) {
-      v.task = this.awake(id, 'task') ? { ...s.night.tasks[id] } : { kind: 'wait' };
+      v.task = this.awake(id, 'task') ? { ...this.taskNow(id) } : { kind: 'wait' };
       if (v.task.kind === 'brew') v.task.prey = this.preyNow();
-      v.pick = s.night.picks[id] ?? null;
+      v.pick = this.pickNow(id) ?? null;
       if (s.night.offer?.to === id && this.awake(id, 'offer')) v.offer = { yes: s.night.offer.yes };
-      if (wolf && this.awake(id, 'task')) {
+      if (wolf && this.awake(id, 'task') && !this.polled(id)) {
         v.packEvent = ['immunity', 'traitor'].includes(s.night.event) ? null : s.night.event;
         v.packPicks = Object.fromEntries(this.wolves.filter((w) => w.id !== id && s.night.picks[w.id])
           .map((w) => [w.id, s.night.picks[w.id]]));

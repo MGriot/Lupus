@@ -1,6 +1,6 @@
 {
   "name": "lupus",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "Local werewolf party game: one device hosts, everybody else joins from the browser.",

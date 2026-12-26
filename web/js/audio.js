@@ -1,6 +1,6 @@
 // Voice, music, effects and vibration of this device: what is on, how loud, and when. How it sounds is in score.js.
 import { lang, LOCALES, t } from './i18n.js';
-import { EFFECTS, MUSIC, THEMES, band, mixer } from './score.js';
+import { EFFECTS, MUSIC, THEMES, band, mixer, themeOf } from './score.js';
 
 // ---------- what this device wants to hear ----------
 const HOST = new URLSearchParams(location.search).has('host');
@@ -115,11 +115,11 @@ export function play(name, nth = heard[name] ?? 0) {
 }
 
 const SECTION = 45; // seconds after which a long moment moves on to its next theme
-const visits = {}; // how many themes each moment has already used
-let moment = null, layer = null, nextBar = 0;
+const visits = {}; // how many themes each moment has already used; it starts anywhere, so that no evening opens like the last
+let moment = null, cast = null, layer = null, nextBar = 0;
 /** Fades from what is playing into the next theme of this moment. */
 function change(at) {
-  const list = MUSIC[moment], n = visits[moment] ?? 0, name = list[n % list.length], old = layer;
+  const n = visits[moment] ?? 2 * Math.floor(Math.random() * MUSIC[moment].length), name = themeOf(moment, n, cast), old = layer;
   visits[moment] = n + 1;
   if (old?.name === name) { old.bar = 0; return; } // the same music simply goes on
   const gain = ctx.createGain(), t = THEMES[name];
@@ -130,8 +130,9 @@ function change(at) {
   nextBar = at;
   if (old) { old.gain.gain.setTargetAtTime(0, at, 0.7); setTimeout(() => old.gain.disconnect(), 7000); }
 }
-/** Tells the music which moment of the game this is. */
-export function music(name) {
+/** Tells the music which moment of the game this is, and the roles everybody knows are in play. */
+export function music(name, roles = null) {
+  cast = roles;
   if (name === moment) return;
   moment = name;
   if (layer && prefs.music) change(ctx.currentTime + 0.25);
@@ -155,12 +156,5 @@ export function musicBeat() {
 
 // ---------- vibration ----------
 export const canVibrate = () => !!navigator.vibrate && (!!native() || matchMedia('(pointer: coarse)').matches); // computers have the function but nothing that moves
-/**
- * A new call at night. Every phone moves, or makes the same sound, at the same moment: only whoever holds it can
- * feel the longer double buzz that means "your turn", so the noise gives nobody away. True if it was a buzz.
- */
-export function signal(mine, sound = 'turn', nth) {
-  if (canVibrate() && prefs.vibrate) { navigator.vibrate(mine ? [260, 120, 260] : 60); return true; }
-  play(sound, nth);
-  return false;
-}
+/** One short buzz, always the same: it says that something begins, never for whom. */
+export function buzz() { if (canVibrate() && prefs.vibrate) navigator.vibrate(200); }

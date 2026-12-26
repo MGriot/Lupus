@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EFFECTS, MOODS, MUSIC, THEMES, band, mixer, momentOf, soundFor } from '../web/js/score.js';
-import { TURNS } from '../web/js/rules.js';
+import { EFFECTS, MOODS, MUSIC, ROLE_MUSIC, THEMES, band, castOf, mixer, momentOf, soundFor, themeOf } from '../web/js/score.js';
+import { ROLES, TURNS } from '../web/js/rules.js';
+import { Game } from '../web/js/engine.js';
 import { CALLS } from '../web/js/night-rules.js';
 
 /** A context that plays nothing and refuses what a browser would refuse. */
@@ -37,7 +38,7 @@ test('every theme and every sound can be played', () => {
 
 test('every moment has music, and every call of the night its own sound', () => {
   for (const [moment, list] of Object.entries(MUSIC)) { assert.ok(list.length > 1, moment); for (const x of list) assert.ok(THEMES[x], x); }
-  assert.deepEqual(Object.keys(THEMES).filter((x) => !Object.values(MUSIC).flat().includes(x)), []);
+  assert.deepEqual(Object.keys(THEMES).filter((x) => ![...Object.values(MUSIC).flat(), ...Object.values(ROLE_MUSIC).flatMap((o) => Object.values(o))].includes(x)), []);
   for (const role of [...Object.keys(TURNS), ...CALLS.map((c) => c.role)]) assert.ok(MUSIC[MOODS[role]] && EFFECTS[MOODS[role]], role);
   const views = ['lobby', 'deal', 'first', 'night', 'dawn', 'day', 'vote', 'chain', 'lastpick', 'vengeance', 'dusk'].flatMap((phase) => [[], [{ id: 'a' }]].map((outs) => ({ phase, outs, round: 1 })));
   for (const winner of ['village', 'wolves', 'none', 'both', 'tanner']) views.push({ phase: 'end', winner });
@@ -46,6 +47,22 @@ test('every moment has music, and every call of the night its own sound', () => 
     assert.ok(MUSIC[momentOf(v)], JSON.stringify(v));
     if (!['lobby', 'deal'].includes(v.phase)) assert.ok(EFFECTS[soundFor(v)], JSON.stringify(v));
   }
+});
+
+test('the roles in play bring their own music, only when everybody knows them', () => {
+  const heard = (moment, cast) => new Set(Array.from({ length: 60 }, (_, n) => themeOf(moment, n, cast)));
+  assert.deepEqual([...heard('day', null)].sort(), [...MUSIC.day].sort());
+  assert.ok(heard('day', ['wolf', 'hunter', 'mayor']).has('chase') && heard('day', ['nWolf', 'nHunter']).has('chase') && !heard('day', ['wolf', 'seer']).has('chase'));
+  for (const x of MUSIC.day) assert.ok(heard('day', Object.keys(ROLES)).has(x), x); // and the others are still heard
+  for (const own of Object.values(ROLE_MUSIC)) for (const x of Object.values(own)) assert.ok(THEMES[x], x);
+  const roles = { wolf: 1, seer: 1, hunter: 1, villager: 4 }, players = Array.from({ length: 7 }, (_, i) => ({ id: 'p' + i, name: 'P' + i }));
+  const open = new Game({ players, roles }), secret = new Game({ players, roles, draw: 'mix' });
+  assert.deepEqual(castOf(open.publicView()).sort(), ['hunter', 'seer', 'villager', 'wolf']);
+  open.p('p0').alive = false; open.p('p1').role = 'villager';
+  assert.equal(new Set(players.map((p) => JSON.stringify(castOf(open.viewFor(p.id))))).size, 1);
+  assert.equal(castOf(open.publicView()).length, 4);
+  assert.equal(castOf(secret.publicView()), null);
+  assert.equal(castOf(null), null);
 });
 
 test('music and sounds never depend on anything private', () => {

@@ -2,6 +2,7 @@
 const wrap = (body, cls = 'icon') => `<svg class="${cls}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const ICONS = {
   wolf: '<path d="M8 8l9 8h14l9-8-2 18-9 10-5 5-5-5-9-10z"/><path d="M17 24l4 2M31 24l-4 2M22 35h4"/>',
+  shut: '<path d="M5 21c5 8 12 12 19 12s14-4 19-12"/><path d="M10 28l-4 5M18 32l-2 6M30 32l2 6M38 28l4 5"/>',
   villager: '<path d="M7 23L24 9l17 14"/><path d="M12 20v19h24V20"/><path d="M20 39V28h8v11"/>',
   seer: '<path d="M4 24s8-12 20-12 20 12 20 12-8 12-20 12S4 24 4 24z"/><circle cx="24" cy="24" r="6"/><path d="M24 4v3M24 41v3"/>',
   guard: '<path d="M24 5l15 6v11c0 11-7 17-15 21C16 39 9 33 9 22V11z"/><path d="M24 14v18M16 22h16"/>',

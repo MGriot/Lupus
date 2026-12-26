@@ -20,7 +20,7 @@
 - **Ready-made matches** for every number of players, one that draws balanced random roles, or a custom one with any role you like.
 - **No Internet:** same Wi-Fi, hotspot or Bluetooth tethering.
 - **Five languages** (English, Italian, Spanish, French, German), and everybody picks their own in the same match.
-- **Narrating voice, 21 themes and sounds** that take turns, one mood for every moment and every call of the night.
+- **Narrating voice, 54 themes and more than 70 sounds:** medieval tavern, market and village by day, a mood for every call of the night, and music for the roles in play.
 
 The complete guide, in English and Italian, is [docs/index.html](docs/index.html): download the repository and open it in a browser.
 
@@ -33,8 +33,8 @@ Download the apps from [Releases](https://github.com/MGriot/Lupus/releases/lates
 ### Play
 1. Tap **Open a den** and choose who tells the story: the app, or you.
 2. The others scan the QR code. **No shared network?** The app helps you turn on the hotspot.
-3. Choose the rules, a ready-made match and how to vote: open, anonymous or secret.
-4. Tap **Start**. At night the roles are called one at a time, and the phone buzzes twice when it is your turn.
+3. Choose the rules, a ready-made match, how the night goes and how to vote: open, anonymous or secret.
+4. Tap **Start**. At night, with **eyes closed**, the voice calls one role at a time and only those who are called open their eyes; with **eyes open** everybody answers at once on their own screen. You choose before the match.
 
 With a **single device** you pass it around, or one of you is the narrator with a step-by-step script.
 
@@ -80,7 +80,7 @@ The APK is signed with the debug key of the computer that builds it: fine for in
 - **Partite pronte** per ogni numero di giocatori, una che pesca ruoli a caso ma equilibrati, oppure una personalizzata con tutti i ruoli che vuoi.
 - **Senza Internet:** stesso Wi-Fi, hotspot o tethering Bluetooth.
 - **Cinque lingue** (italiano, inglese, spagnolo, francese, tedesco), e nella stessa partita ognuno sceglie la sua.
-- **Voce che racconta, 21 temi musicali e suoni** che si alternano, con un'atmosfera per ogni momento e per ogni turno della notte.
+- **Voce che racconta, 54 temi musicali e più di 70 suoni:** taverna medievale, mercato e paese di giorno, un'atmosfera per ogni turno della notte e musiche per i ruoli in gioco.
 
 La guida completa, in italiano e inglese, è [docs/index.html](docs/index.html): scarica la repository e aprila nel browser.
 
@@ -93,8 +93,8 @@ Scarica le app dalle [Release](https://github.com/MGriot/Lupus/releases/latest),
 ### Giocare
 1. Tocca **Apri una tana** e scegli chi racconta: l'app, oppure tu.
 2. Gli altri inquadrano il QR. **Non avete una rete in comune?** L'app aiuta ad accendere l'hotspot.
-3. Scegli le regole, una partita pronta e come si vota: palese, anonimo o segreto.
-4. Tocca **Comincia**. Di notte i ruoli vengono chiamati uno alla volta, e il telefono vibra due volte quando tocca a te.
+3. Scegli le regole, una partita pronta, come passa la notte e come si vota: palese, anonimo o segreto.
+4. Tocca **Comincia**. Di notte, a **occhi chiusi**, la voce chiama un ruolo alla volta e apre gli occhi solo chi viene chiamato; a **occhi aperti** rispondete tutti insieme, ognuno sul suo schermo. Si sceglie prima della partita.
 
 Con **un solo dispositivo** ve lo passate, oppure uno di voi fa il narratore con un copione passo per passo.
 

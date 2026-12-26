@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import it from '../web/js/lang/it.js';
 import { languages, LOCALES } from '../web/js/i18n.js';
-import { BALLOTS, ROLE_IDS, EVENTS, TURNS } from '../web/js/rules.js';
+import { BALLOTS, NIGHTS, OPEN_TURNS, ROLE_IDS, EVENTS, TURNS } from '../web/js/rules.js';
 import { ARTIFACTS, CALLS, NIGHT_IDS } from '../web/js/night-rules.js';
 import { presetsFor } from '../web/js/presets.js';
 
@@ -26,6 +26,8 @@ test('every key used by the engine and the screens exists', () => {
   const engine = src('engine.js');
   for (const id of ROLE_IDS) assert.ok(get(`role.${id}.long`), id);
   for (const id of Object.keys(TURNS)) for (const k of ['story.call_', 'story.rest_', 'turn.who.']) assert.ok(get(k + id), k + id);
+  for (const k of ['shut1', 'shut', 'rest_all', ...Object.keys(OPEN_TURNS).map((c) => 'call_' + c)]) assert.ok(get('story.' + k), k);
+  for (const id of NIGHTS) assert.ok(get('eyes.' + id) && get(`eyes.${id}Text`), id);
   for (const id of BALLOTS) assert.ok(get('ballot.' + id) && get(`ballot.${id}Text`), id);
   for (const id of Object.keys(EVENTS)) assert.ok(get(`ev.${id}.text`), id);
   for (const m of engine.matchAll(/this\.note\('(\w+)'/g)) if (!m[1].startsWith('ev_') && m[1] !== 'win_') assert.ok(get('diary.' + m[1]), m[1]);

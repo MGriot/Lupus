@@ -118,13 +118,22 @@ The host can close a night or a vote early once everyone has chosen.
 * Event probabilities are our own; each event appears at most once per game.
 * The den can also be played with Classic rules, from 4 players.
 * Every device chooses its own language (Italian, English, Spanish, French, German) and its own sound settings.
-* **The night is played in turns** in the den, one call after the other: Cupid (first night), wolves, guard, witch, seer, medium, and last
-  the village (survey, amulet, temptation). Lengths are in `TURNS`, with a pause of `TIMES.rest` between calls. A call lasts its
-  whole time even if nobody can answer it, so the timing tells nothing. The reference game lets everybody choose at once.
-* When a call opens every phone buzzes at the same moment: twice for those who play, once for the others. Devices that cannot
-  vibrate from the browser (iPhone) all play the same sound. Players who are not awake get cards to tap too.
-* **Music and sounds** are generated on the device (`score.js`): 21 themes. Each moment has two or three (`MUSIC`) that take
-  turns when the moment comes back or lasts more than 45 s, with a crossfade. What plays depends only on what everybody
+* **The night in the den has two forms** (`NIGHTS`), chosen in the lobby. The printed games close the eyes; the reference game lets
+  everybody choose at once.
+  * **Closed eyes** (default): one call after the other: Cupid (first night), wolves, guard, witch, seer, medium, and last the
+    whole village with open eyes. Lengths are in `TURNS`, with a pause of `TIMES.rest` between calls. A call lasts its whole time even
+    if nobody can answer it, so the timing tells nothing. The screens of those who sleep go dark. One night always works like this.
+  * **Open eyes**: everybody has one question at the same moment (`OPEN_TURNS`), their power or the survey. When the witch is in the
+    match a second round follows, dead or alive, because she must know the prey: she brews, the others answer the survey.
+    When everybody has chosen in the first round 6 s are left to change one's mind. All screens show the same people.
+* **The survey** (`night.poll`, answers in `night.answers`) is for everybody who is asked, wolves too: with closed eyes that is
+  every living player, otherwise the last call would show who has no power. No answer means elimination for all of them.
+* When a phase or a call begins every phone buzzes once, for the same time: nothing in it says whose turn it is. Each device can
+  turn it off. Devices that cannot vibrate from the browser (iPhone) all play the same sound.
+* **Music and sounds** are generated on the device: instruments in `band.js`, 54 themes in `themes.js`, sounds and choices in
+  `score.js`. Each moment has two or more (`MUSIC`, ten for the day) that take turns when the moment comes back or lasts more
+  than 45 s, with a crossfade. By day, and at night outside the calls, every second theme belongs to a role in play (`ROLE_MUSIC`).
+  The roles come from `cast`: those dealt at the start, alive or not, and nothing at all when the draw is a secret (*Shuffled*). What plays depends only on what everybody
   can see, and the version of a night call is counted from the match, so it is the same on every device. Taps make no
   sound during a game. Small table sounds (arrivals, votes) come from the host only.
 * The vote is open, anonymous (totals only) or secret (only who leaves), chosen before the match (`BALLOTS`).

@@ -1,7 +1,7 @@
 // The den: who is in it, the lobby, and the running game. Lives on the host device.
 import { Game } from './engine.js';
 import { OneNight } from './night.js';
-import { BALLOTS, MAX_BOTS } from './rules.js';
+import { BALLOTS, MAX_BOTS, NIGHTS } from './rules.js';
 import { RULES, customFrom, fit, maxPlayersFor, minFor, resolve, roleIds, rolesToDeal, tweak } from './presets.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: easy to confuse with digits
@@ -27,12 +27,13 @@ export class Room {
       this.opts.rules ??= this.opts.twisted === false ? 'classic' : 'twisted'; // saved by an older version
       this.match ??= {};
       this.opts.ballot ??= 'open';
+      this.opts.eyes ??= 'closed';
       this.game = game ? (game.one ? OneNight : Game).restore(game, this.env) : null;
       if (this.game) for (const m of this.members) if (!m.bot && m.id !== this.hostId) this.game.setOnline(m.id, false);
       return;
     }
     this.code = Array.from({ length: 4 }, () => LETTERS[Math.floor(this.env.rng() * LETTERS.length)]).join('');
-    this.opts = { rules: 'twisted', narrator: o.narrator === 'me' ? 'me' : 'app', minutes: 5, ballot: 'open' };
+    this.opts = { rules: 'twisted', narrator: o.narrator === 'me' ? 'me' : 'app', minutes: 5, ballot: 'open', eyes: 'closed' };
     this.members = [];
     this.match = {}; // { preset, roles }: a ready-made match or a hand-made one
     this.game = null;
@@ -138,6 +139,7 @@ export class Room {
   }
   setMinutes(delta) { this.opts.minutes = Math.min(15, Math.max(1, this.opts.minutes + delta)); this.update(); }
   setBallot(x) { if (!this.game && BALLOTS.includes(x)) { this.opts.ballot = x; this.update(); } }
+  setEyes(x) { if (!this.game && NIGHTS.includes(x)) { this.opts.eyes = x; this.update(); } }
   choose(preset) {
     if (this.game) return;
     this.match = preset === 'custom' ? customFrom(this.opts.rules, this.members.length, this.plan) : { preset };
@@ -158,7 +160,7 @@ export class Room {
     const { draw } = this.plan, roles = rolesToDeal(this.plan, this.members.length, this.env.rng), base = { players: this.members, roles, mode: 'online', autoTalk: this.opts.narrator === 'app', ballot: this.opts.ballot };
     this.game = this.opts.rules === 'one'
       ? new OneNight({ ...base, draw, times: { discuss: this.opts.minutes * 60 }, ...extra }, this.env)
-      : new Game({ ...base, twisted: this.opts.rules === 'twisted', ...extra }, this.env);
+      : new Game({ ...base, draw, twisted: this.opts.rules === 'twisted', eyes: this.opts.eyes, ...extra }, this.env);
     for (const m of this.members) if (!this.online(m)) this.game.setOnline(m.id, false);
     this.update();
     return true;

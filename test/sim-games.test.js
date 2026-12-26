@@ -11,6 +11,13 @@ test('1000 random bot games finish with a correct winner and every event appears
   assert.ok(wins.village > 300 && wins.wolves > 300, JSON.stringify(wins));
 });
 
+test('500 games with open eyes finish correctly and every side can win', () => {
+  let seed = 0;
+  const { wins } = simulate(Game, (n) => mixRoles(n, seeded(++seed)), range(8000, 8500), undefined, { eyes: 'open' });
+  console.log('winners with open eyes', wins);
+  assert.ok(wins.village > 120 && wins.wolves > 120, JSON.stringify(wins));
+});
+
 test('800 games with random mixes finish correctly and every side can win', () => {
   let seed = 0;
   const { wins } = simulate(Game, (n) => mixRoles(n, seeded(++seed)), range(5000, 5800));

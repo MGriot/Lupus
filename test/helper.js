@@ -8,14 +8,14 @@ export function seeded(seed) { // mulberry32
 }
 
 /** Plays bot-only games for the given seeds, calling `each` on every changed state. */
-export function simulate(Game, suggestRoles, seeds, each = () => {}) {
+export function simulate(Game, suggestRoles, seeds, each = () => {}, options = {}) {
   const wins = { village: 0, wolves: 0, tanner: 0, none: 0 }, seen = new Set();
   for (const seed of seeds) {
     const n = 4 + (seed % 21);
     let t = 0, steps = 0;
     const g = new Game({
       players: Array.from({ length: n }, (_, i) => ({ id: 'P' + i, name: 'P' + i, bot: true })),
-      roles: suggestRoles(n), twisted: n >= 8,
+      roles: suggestRoles(n), twisted: n >= 8, ...options,
     }, { rng: seeded(seed), now: () => t });
     while (g.s.phase !== 'end') {
       t += 500;

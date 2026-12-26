@@ -8,7 +8,7 @@ import { icon, scene } from '../web/js/icons.js';
 import { ARTIFACTS, CALLS, NIGHT, NIGHT_IDS } from '../web/js/night-rules.js';
 import { RULES, maxPlayersFor, minFor, presetsFor, spanOf } from '../web/js/presets.js';
 import { EVENTS, ROLES, ROLE_IDS, TURNS, wolvesFor } from '../web/js/rules.js';
-import { THEMES } from '../web/js/score.js';
+import { EFFECTS, THEMES } from '../web/js/score.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -50,8 +50,8 @@ function build(x, L) {
         [t('Un solo dispositivo, «Una notte»', 'One device, “One night”'), t('L\'app', 'The app'), t('Sta in mezzo al tavolo e chiama i ruoli a voce. Poi si passa di mano per il voto.', 'It lies in the middle of the table and calls the roles aloud. Then it is passed around for the vote.')],
       ])}
       <h3>${t('Una partita nella tana, dall\'inizio', 'A den match, from the start')}</h3>
-      ${list([t('Tocca <b>Apri una tana</b>, scrivi il tuo nome e scegli chi racconta.', 'Tap <b>Open a den</b>, type your name and choose who tells the story.'), t('Gli altri inquadrano il QR, oppure scrivono l\'indirizzo e il codice di quattro lettere.', 'The others scan the QR code, or type the address and the four-letter code.'), t('Se siete pochi, aggiungi fino a 7 bot.', 'If you are few, add up to 7 bots.'), t('Scegli le regole, una partita pronta e come si vota. Poi <b>Comincia</b>.', 'Choose the rules, a ready-made match and how to vote. Then <b>Start</b>.'), t('A fine partita si torna tutti alla tana, pronti per la prossima.', 'After the match everybody goes back to the den, ready for the next one.')], 'ol')}
-      <div class="shots">${shot('card', t('La carta segreta', 'The secret card'))}${shot('night', t('La notte, un turno alla volta', 'The night, one turn at a time'))}${shot('day', t('La discussione', 'The discussion'))}${shot('vote', t('Il voto', 'The vote'))}</div>`],
+      ${list([t('Tocca <b>Apri una tana</b>, scrivi il tuo nome e scegli chi racconta.', 'Tap <b>Open a den</b>, type your name and choose who tells the story.'), t('Gli altri inquadrano il QR, oppure scrivono l\'indirizzo e il codice di quattro lettere.', 'The others scan the QR code, or type the address and the four-letter code.'), t('Se siete pochi, aggiungi fino a 7 bot.', 'If you are few, add up to 7 bots.'), t('Scegli le regole, una partita pronta, come passa la notte e come si vota. Poi <b>Comincia</b>.', 'Choose the rules, a ready-made match, how the night goes and how to vote. Then <b>Start</b>.'), t('A fine partita si torna tutti alla tana, pronti per la prossima.', 'After the match everybody goes back to the den, ready for the next one.')], 'ol')}
+      <div class="shots">${shot('card', t('La carta segreta', 'The secret card'))}${shot('night', t('I lupi scelgono la preda', 'The wolves choose the prey'))}${shot('day', t('La discussione', 'The discussion'))}${shot('vote', t('Il voto', 'The vote'))}</div>`],
 
     ['connect', t('Collegare gli altri', 'Connect the others'), `
       ${table([t('Collegamento', 'Connection'), t('Cosa fare', 'What to do')], [
@@ -65,7 +65,12 @@ function build(x, L) {
     ['rules', t('Le regole', 'The rules'), `
       <h3>${esc(x.setup.classic)} · 4–24</h3>
       <p>${t('Il villaggio vince quando non restano lupi. I lupi vincono quando sono almeno quanti gli altri. I ruoli restano segreti anche dopo la morte.', 'The village wins when no wolves are left. The wolves win when they are at least as many as the others. Roles stay secret even after death.')}</p>
-      ${list([t('<b>Notte.</b> I ruoli vengono chiamati uno alla volta. Ogni chiamata dura sempre lo stesso tempo, anche se quel ruolo non c\'è più: così l\'attesa non rivela niente.', '<b>Night.</b> Roles are called one at a time. Each call always lasts the same, even if that role is gone: the wait gives nothing away.'), t('<b>Alba.</b> Si scopre chi non si è svegliato, senza dire il ruolo né il perché.', '<b>Dawn.</b> You learn who did not wake up, without their role or the reason.'), t('<b>Discussione.</b> Tre minuti, che si possono allungare di un minuto alla volta.', '<b>Discussion.</b> Three minutes, which can be extended one minute at a time.'), t('<b>Voto.</b> Serve il voto di almeno metà dei vivi collegati. In parità si rivota tra i primi; se è ancora pari non esce nessuno.', '<b>Vote.</b> At least half of the living connected players must vote. A tie means a second vote among the first; if it ties again, nobody leaves.')], 'ol')}
+      ${list([t('<b>Notte.</b> Chi apre la tana sceglie se passarla a occhi chiusi o a occhi aperti (vedi sotto).', '<b>Night.</b> Whoever opens the den chooses whether it goes with eyes closed or open (see below).'), t('<b>Alba.</b> Si scopre chi non si è svegliato, senza dire il ruolo né il perché.', '<b>Dawn.</b> You learn who did not wake up, without their role or the reason.'), t('<b>Discussione.</b> Tre minuti, che si possono allungare di un minuto alla volta.', '<b>Discussion.</b> Three minutes, which can be extended one minute at a time.'), t('<b>Voto.</b> Serve il voto di almeno metà dei vivi collegati. In parità si rivota tra i primi; se è ancora pari non esce nessuno.', '<b>Vote.</b> At least half of the living connected players must vote. A tie means a second vote among the first; if it ties again, nobody leaves.')], 'ol')}
+      <h3>${esc(x.eyes.title)}</h3>
+      ${table([t('Notte', 'Night'), t('Come funziona', 'How it works')], ['closed', 'open'].map((e) => [esc(x.eyes[e]), esc(x.eyes[e + 'Text'])]))}
+      ${list(x.rules.night[1].slice(0, 4).map(esc))}
+      <p>${t('<b>Occhi chiusi:</b> tenete alta la voce di chi ospita e battete piano una mano sul tavolo, per coprire i rumori. Con un solo dispositivo la notte non cambia. <i>Una notte</i> si gioca sempre a occhi chiusi.', '<b>Eyes closed:</b> keep the host\'s voice loud and softly tap the table with one hand, to cover the noises. With one device the night does not change. <i>One night</i> is always played with eyes closed.')}</p>
+      <h4>${t('Le chiamate a occhi chiusi', 'The calls with eyes closed')}</h4>
       ${table([t('Chiamata', 'Call'), t('Secondi', 'Seconds')], Object.entries(TURNS).map(([r, s]) => [esc(x.turn.who[r]), s]))}
       <h3>${esc(x.setup.twisted)} · 8–24</h3>
       <p>${t('Come le classiche, ma con eventi improvvisi. Ognuno capita al massimo una volta per partita.', 'Like the classic rules, but with sudden events. Each happens at most once per match.')}</p>
@@ -98,23 +103,24 @@ function build(x, L) {
       <div class="side">${shot('settings', t('Ognuno sceglie le sue', 'Everybody chooses their own'))}<div>${list([
         t('<b>Lingua:</b> italiano, inglese, spagnolo, francese, tedesco. Nella stessa partita ognuno può avere la sua.', '<b>Language:</b> Italian, English, Spanish, French, German. In the same match everybody can have their own.'),
         t('<b>Voce:</b> usa le voci del dispositivo, e in <i>Quale voce</i> scegli quella che preferisci. Se non si sente, <i>Prova la voce</i> dice perché.', '<b>Voice:</b> uses the voices of the device, and in <i>Which voice</i> you pick the one you like. If you hear nothing, <i>Try the voice</i> says why.'),
-        t(`<b>Musica:</b> ${Object.keys(THEMES).length} temi. Ogni momento ne ha più di uno, e si alternano quando il momento ritorna o dura a lungo.`, `<b>Music:</b> ${Object.keys(THEMES).length} themes. Every moment has more than one, and they take turns when the moment comes back or lasts long.`),
-        t('<b>Effetti:</b> ululati, gallo, campane, tamburi, passaggi di turno. Anche questi hanno più versioni.', '<b>Effects:</b> howls, rooster, bells, drums, turn changes. These have several versions too.'),
-        t('<b>Vibrazione:</b> due colpi se tocca a te, uno se tocca ad altri. Vibrano tutti insieme, così il rumore non rivela chi gioca. Dove il browser non può vibrare, come su iPhone, c\'è un suono uguale per tutti.', '<b>Vibration:</b> two buzzes if it is your turn, one if it is not. All phones buzz together, so the noise does not reveal who is playing. Where the browser cannot vibrate, as on iPhone, everybody gets the same sound.'),
+        t(`<b>Musica:</b> ${Object.keys(THEMES).length} temi. Ogni momento ne ha più di uno, e si alternano quando il momento ritorna o dura a lungo. Di giorno, un tema su due è dedicato a un ruolo in gioco.`, `<b>Music:</b> ${Object.keys(THEMES).length} themes. Every moment has more than one, and they take turns when the moment comes back or lasts long. By day, every second theme is about a role in play.`),
+        t(`<b>Effetti:</b> ${Object.values(EFFECTS).flat().length} tra ululati, gallo, campane, tamburi, folla, boccali e brusii quando qualcuno accusa.`, `<b>Effects:</b> ${Object.values(EFFECTS).flat().length}, among howls, rooster, bells, drums, crowds, mugs and murmurs when somebody accuses.`),
+        t('<b>Vibrazione:</b> un colpo all\'inizio di ogni fase, uguale per tutti: non rivela a chi tocca. Ognuno può spegnerla sul suo dispositivo. Dove il browser non può vibrare, come su iPhone, c\'è un suono uguale per tutti.', '<b>Vibration:</b> one buzz when a phase begins, the same for everybody: it does not reveal whose turn it is. Everybody can turn it off on their own device. Where the browser cannot vibrate, as on iPhone, there is a sound, the same for everybody.'),
       ])}<p>${t('Voce e musica partono accese solo su chi ospita, che fa da cassa per il tavolo.', 'Voice and music start on only for the host, whose device is the loudspeaker of the table.')}</p></div></div>
       ${table([t('Momento', 'Moment'), t('Atmosfera della musica', 'Mood of the music')], [
-        [t('Menu e tana', 'Menu and den'), t('Arpa accanto al fuoco, valzer da locanda', 'Harp by the fire, a waltz at the inn')],
-        [t('Lupi', 'Wolves'), t('Tamburi, archi bassi e ringhi', 'Drums, low strings and growls')],
-        [t('Guardia', 'Guard'), t('Marcia lenta con il corno', 'A slow march with a horn')],
-        [t('Strega', 'Witch'), t('Dispettosa, a passi di gatto', 'Mischievous, on cat\'s feet')],
-        [t('Veggente', 'Seer'), t('Campanelli e stelle', 'Chimes and stars')],
-        [t('Medium', 'Medium'), t('Voci lontane e vento', 'Distant voices and wind')],
-        [t('Cupido', 'Cupid'), t('Arpa e flauto', 'Harp and flute')],
-        [t('Villaggio che dorme', 'The sleeping village'), t('Carillon, grilli e civetta', 'Music box, crickets and an owl')],
+        [t('Menu e tana', 'Menu and den'), t('Arpa e canti accanto al fuoco, valzer da locanda, partita a dadi', 'Harp and singing by the fire, a waltz at the inn, a game of dice')],
+        [t('Lupi', 'Wolves'), t('Tamburi, archi bassi e ringhi; passi in cinque tempi', 'Drums, low strings and growls; steps in five beats')],
+        [t('Guardia', 'Guard'), t('Marcia lenta con il corno; la ronda sulle mura', 'A slow march with a horn; the round on the walls')],
+        [t('Strega', 'Witch'), t('Valzer del fagotto attorno al calderone che bolle', 'A bassoon waltz around the boiling cauldron')],
+        [t('Veggente', 'Seer'), t('Campanelli, stelle e sfera di cristallo', 'Chimes, stars and a crystal ball')],
+        [t('Medium', 'Medium'), t('Voci lontane, vento e un tavolo che bussa', 'Distant voices, wind and a table that knocks')],
+        [t('Cupido', 'Cupid'), t('Arpa e flauto; serenata sotto il balcone', 'Harp and flute; a serenade under the balcony')],
+        [t('Villaggio che dorme', 'The sleeping village'), t('Carillon, grilli e civetta; viola al chiaro di luna; ultime braci', 'Music box, crickets and an owl; a viol in the moonlight; the last embers')],
         [t('Alba', 'Dawn'), t('Uccellini se ci siete tutti, lamento se manca qualcuno', 'Birds if everybody is there, a lament if somebody is not')],
-        [t('Discussione', 'Discussion'), t('Tre temi, che cambiano ogni 45 secondi circa', 'Three themes, changing about every 45 seconds')],
-        [t('Voto e spareggio', 'Vote and runoff'), t('Battito del cuore, poi tamburi incalzanti', 'A heartbeat, then pressing drums')],
-        [t('Vittoria', 'Victory'), t('Giga del villaggio o festa del bosco', 'A village jig or a feast in the wood')],
+        [t('Discussione', 'Discussion'), t('Dieci temi, che cambiano ogni 45 secondi circa: taverna con boccali e risate, mercato con ghironda e folla, vicolo di paese con pecore e galline, fiera, menestrello, ballo del raccolto, piazza, sospetti', 'Ten themes, changing about every 45 seconds: an inn with mugs and laughter, a market with hurdy-gurdy and crowd, a village lane with sheep and hens, a fair, a minstrel, a harvest dance, the square, suspicion')],
+        [t('Ruoli in gioco, di giorno', 'Roles in play, by day'), t('Cacciatore: corni e zoccoli. Sindaco: marcia solenne. Principe: ballo a corte. Massoni: canto da cantiere. Conciatore: danza zoppa. Scagnozzo: sussurri. Apprendista: esercizi al carillon. Cupido: serenata. Non dicono chi è ancora vivo, e con «Mescolata» tacciono: lì i ruoli sono segreti.', 'Hunter: horns and hooves. Mayor: a solemn march. Prince: a dance at court. Masons: a work song. Tanner: a limping dance. Minion: whispers. Apprentice: music box practice. Cupid: a serenade. They do not tell who is still alive, and in a shuffled match they stay silent: there the roles are secret.')],
+        [t('Voto e spareggio', 'Vote and runoff'), t('Battito del cuore o orologio, poi tamburi incalzanti e lame', 'A heartbeat or a clock, then pressing drums and blades')],
+        [t('Vittoria', 'Victory'), t('Giga e canti del villaggio, o festa del branco attorno al fuoco', 'A village jig and songs, or the feast of the pack around the fire')],
       ])}`],
 
     ['help', t('Se qualcosa non va', 'Troubleshooting'), table([t('Problema', 'Problem'), t('Prova così', 'Try this')], [
@@ -132,7 +138,7 @@ function build(x, L) {
         ['<code>web/js/engine.js</code>, <code>night.js</code>', t('Motori: classiche con sorprese, e «Una notte»', 'Engines: classic with surprises, and “One night”')],
         ['<code>web/js/room.js</code>', t('La tana: chi c\'è, messaggi, viste per ogni giocatore', 'The den: who is in, messages, one view per player')],
         ['<code>web/js/app.js</code>', t('Interfaccia', 'Interface')],
-        ['<code>web/js/score.js</code>, <code>audio.js</code>', t('Musiche e suoni generati; voce, volumi, vibrazione', 'Generated music and sounds; voice, volumes, vibration')],
+        ['<code>web/js/themes.js</code>, <code>band.js</code>, <code>score.js</code>, <code>audio.js</code>', t('Musiche e suoni generati; voce, volumi, vibrazione', 'Generated music and sounds; voice, volumes, vibration')],
         ['<code>web/js/rules.js</code>, <code>night-rules.js</code>, <code>presets.js</code>', t('Ruoli, eventi, tempi, partite pronte', 'Roles, events, times, ready-made matches')],
         ['<code>web/js/lang/</code>', t('Testi nelle cinque lingue', 'Texts in the five languages')],
         ['<code>server/main.cjs</code>', t('Server per Windows e per lo sviluppo, senza dipendenze', 'Server for Windows and development, no dependencies')],
@@ -151,7 +157,7 @@ function build(x, L) {
       <h3>${t('Aggiungere una lingua', 'Add a language')}</h3>
       <p>${t('Copia <code>lang/en.js</code> e <code>lang/night.en.js</code>, traducili e registrali in <code>i18n.js</code>. Le prove controllano che non manchi nessun testo.', 'Copy <code>lang/en.js</code> and <code>lang/night.en.js</code>, translate them and register them in <code>i18n.js</code>. The tests check that no text is missing.')}</p>
       <h3>${t('Aggiungere una musica', 'Add a theme')}</h3>
-      <p>${t('In <code>score.js</code> aggiungi il tema a <code>THEMES</code> e il suo nome alla lista del momento in <code>MUSIC</code>. Da lì entra nella rotazione.', 'In <code>score.js</code> add the theme to <code>THEMES</code> and its name to the list of the moment in <code>MUSIC</code>. From there it joins the rotation.')}</p>
+      <p>${t('In <code>themes.js</code> aggiungi il tema a <code>THEMES</code>, e in <code>score.js</code> il suo nome alla lista del momento in <code>MUSIC</code>, o al ruolo in <code>ROLE_MUSIC</code>. Da lì entra nella rotazione.', 'In <code>themes.js</code> add the theme to <code>THEMES</code>, and in <code>score.js</code> its name to the list of the moment in <code>MUSIC</code>, or to the role in <code>ROLE_MUSIC</code>. From there it joins the rotation.')}</p>
       <p>${t('Le scelte di progetto sono spiegate, in inglese, in', 'The design choices are explained in')} <a href="SPEC.md">SPEC.md</a>.</p>`],
 
     ['about', t('Privacy e note', 'Privacy and notes'), list([

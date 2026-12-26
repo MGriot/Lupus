@@ -80,9 +80,9 @@ export function botAct(g, x) {
   if (!x.alive) return null;
   switch (s.phase) {
     case 'night': {
-      const task = s.night.tasks[x.id];
+      const task = g.taskNow(x.id);
       if (s.night.offer?.to === x.id && s.night.offer.yes === null) g.submit(x.id, { a: 'offer', yes: g.rng() < 0.5 });
-      if (!task.targets || !g.awake(x.id, 'task') || s.night.picks[x.id]?.t.length) return null;
+      if (!task.targets || !g.awake(x.id, 'task') || g.pickNow(x.id)?.t.length) return null;
       if (task.kind === 'hunt') {
         const mates = Object.entries(s.night.picks).filter(([id]) => g.p(id).role === 'wolf').map(([, p]) => p);
         const t = [...new Set([...mates.flatMap((p) => p.t), ...g.shuffle(task.targets)])].slice(0, task.n);

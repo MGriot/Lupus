@@ -27,13 +27,13 @@ function call(g, name) {
   return g;
 }
 const endNight = (g) => { while (g.s.phase === 'night') g.next(true); };
-const TURN = { hunt: 'wolf', idle: 'wolf', guard: 'guard', see: 'seer', consult: 'medium', link: 'cupid', suspect: 'village', brew: 'witch', immune: 'village' };
 const pick = (g, id, ...t) => assert.ok(g.submit(id, { a: 'pick', t }), `${id} -> ${t}`);
 function night(g, victims = [], extra = {}) {
   while (g.s.phase === 'night') {
     if (!g.s.night.rest) for (const x of g.alive) {
-      const task = g.s.night.tasks[x.id];
-      if (!task.targets || TURN[task.kind] !== g.s.night.calls[g.s.night.call]) continue;
+      const task = g.taskNow(x.id);
+      if (!task.targets || !g.awake(x.id, 'task')) continue;
+      if (task.must && g.s.night.tasks[x.id].kind !== 'sleep') { pick(g, x.id, task.targets[0]); continue; } // the question for everybody
       if (task.kind === 'hunt') { if (victims.length) g.submit(x.id, { a: 'pick', t: victims, ...extra.hunt }); }
       else if (extra[x.id]) pick(g, x.id, ...extra[x.id]);
       else if (task.must) pick(g, x.id, task.targets[0]);
@@ -86,7 +86,7 @@ test('no survey answer kills, unless the player is offline', () => {
   const g = toNight(cast(make(), C8));
   g.setOnline('P5', false);
   call(g, 'village');
-  for (const id of ['P6', 'P7']) pick(g, id, 'P0');
+  for (const id of ['P0', 'P1', 'P2', 'P3', 'P6', 'P7']) pick(g, id, id === 'P0' ? 'P1' : 'P0');
   endNight(g);
   assert.deepEqual(dead(g), ['P4']);
   assert.ok(!JSON.stringify(g.viewFor('P6')).includes('survey'), 'cause must stay hidden');
@@ -209,7 +209,7 @@ test('day events', () => {
   assert.equal(g.publicView().event, undefined);
 
   g = eventDay({ day: ['immunity'] }); toVote(g); g.next(true); g.next();
-  assert.equal(g.s.night.tasks.P4.kind, 'immune');
+  assert.equal(g.s.night.poll, 'immune');
   night(g, ['P5'], Object.fromEntries(['P4', 'P5', 'P6', 'P7', 'P8', 'P9'].map((id) => [id, ['P5']])));
   assert.deepEqual(dead(g), []);
 });
@@ -244,7 +244,7 @@ test('suspected player gets a gift that works', () => {
   })) {
     const g = toNight(cast(make({ n: 10, twisted: true, roles: { wolf: 2, seer: 1, guard: 1, villager: 6 }, force: { night: [null, null], dawn: ['suspected', null], day: [null], postvote: [null], dusk: [null] } }), ['wolf', 'wolf', 'seer', 'guard', ...Array(6).fill('villager')]));
     call(g, 'village');
-    for (const id of ['P5', 'P6', 'P7', 'P8', 'P9']) pick(g, id, 'P4');
+    for (const id of ['P0', 'P1', 'P2', 'P3', 'P5', 'P6', 'P7', 'P8', 'P9']) pick(g, id, 'P4');
     pick(g, 'P4', 'P5'); endNight(g);
     assert.equal(g.s.suspect.id, 'P4');
     assert.ok(!('gift' in g.viewFor('P5')) && g.viewFor('P5').favour);
@@ -283,7 +283,7 @@ test('a dropped player is replaced by a bot and can come back', () => {
   g.setOnline('P4', false);
   g.clock.t += 14000; g.tick(); assert.equal(g.p('P4').auto, false);
   g.clock.t += 2000; g.tick(); assert.equal(g.p('P4').auto, true);
-  g.clock.t += 2000; g.tick(); assert.ok(g.s.night.picks.P4);
+  g.clock.t += 2000; g.tick(); assert.ok(g.s.night.answers.P4);
   g.setOnline('P4', true); assert.equal(g.p('P4').auto, false);
 });
 
@@ -301,7 +301,7 @@ test('the night goes one call at a time, by the clock, whoever is alive', () => 
     while (g.s.seq === seq) { g.clock.t += 500; g.tick(); }
     assert.equal(g.clock.t - from, role === null ? 8000 : rest ? 4000 : { wolf: 25000, guard: 15000, seer: 20000, village: 20000 }[role], role);
   }
-  assert.deepEqual(seen, [[null, true, ''], ['wolf', false, 'P0,P1'], ['wolf', true, ''], ['guard', false, ''], ['guard', true, ''], ['seer', false, 'P2'], ['seer', true, ''], ['village', false, 'P4,P5,P6,P7']]);
+  assert.deepEqual(seen, [[null, true, ''], ['wolf', false, 'P0,P1'], ['wolf', true, ''], ['guard', false, ''], ['guard', true, ''], ['seer', false, 'P2'], ['seer', true, ''], ['village', false, 'P0,P1,P2,P4,P5,P6,P7']]); // the last question is for everybody
 });
 
 test('a human narrator moves the calls on when the players have chosen', () => {
@@ -313,6 +313,35 @@ test('a human narrator moves the calls on when the players have chosen', () => {
   pick(g, 'P0', 'P4'); pick(g, 'P1', 'P4');
   g.next();
   assert.ok(g.s.night.rest);
+});
+
+test('open eyes: everybody answers at once, and a second time when there is a witch', () => {
+  let g = toNight(cast(make({ eyes: 'open' }), C8));
+  assert.deepEqual(g.s.night.calls, ['all']);
+  g.next(true);
+  assert.deepEqual(g.alive.map((x) => g.viewFor(x.id).task.kind), ['hunt', 'hunt', 'see', 'guard', 'suspect', 'suspect', 'suspect', 'suspect']);
+  assert.ok(!g.viewFor('P4').packPicks && g.viewFor('P0').packPicks);
+  for (const [id, to] of [['P0', 'P4'], ['P1', 'P4'], ['P2', 'P0'], ['P3', 'P3'], ['P4', 'P0'], ['P5', 'P0'], ['P6', 'P0']]) pick(g, id, to);
+  assert.equal(g.publicView().left, 45000);
+  pick(g, 'P7', 'P0');
+  assert.equal(g.publicView().left, 6000, 'all have chosen: a few seconds to change idea');
+  assert.equal(g.publicView().ready, false);
+  g.clock.t += 6000; g.tick();
+  assert.deepEqual([g.s.phase, dead(g)], ['dawn', ['P4']]);
+
+  g = table(['wolf', 'witch', 'seer', V, V, V, V], { eyes: 'open' });
+  assert.deepEqual(g.s.night.calls, ['all', 'again']);
+  g.next(true);
+  assert.equal(g.viewFor('P1').task.kind, 'suspect', 'she does not know the prey yet');
+  for (const [id, to] of [['P0', 'P3'], ['P1', 'P0'], ['P2', 'P0'], ['P3', 'P0'], ['P4', 'P0'], ['P5', 'P0']]) pick(g, id, to); // P6 says nothing
+  g.next(true); g.next(true);
+  assert.deepEqual(g.alive.map((x) => g.viewFor(x.id).task.kind), ['suspect', 'brew', 'suspect', 'suspect', 'suspect', 'suspect', 'suspect']);
+  assert.deepEqual([g.viewFor('P1').task.prey, g.viewFor('P3').pick.t], [['P3'], ['P0']]);
+  assert.ok(g.submit('P1', { a: 'pick', t: [], heal: true }));
+  pick(g, 'P0', 'P1'); pick(g, 'P2', 'P0');
+  g.next(true);
+  assert.deepEqual(dead(g), ['P6'], 'healed; and whoever never answered is out');
+  assert.equal(g.s.news.P2[0].k, 'seen');
 });
 
 test('three ways to vote: open, totals only, secret', () => {
@@ -400,7 +429,7 @@ test('witch: sees the prey, heals once, poisons once, one potion a night', () =>
   pick(g, 'P1', 'P3'); endNightQuietly(g);
   assert.deepEqual(dead(g), ['P2', 'P3']);
   untilVote(g); g.next(true); g.next(true); call(g, 'village');
-  assert.equal(g.s.night.tasks.P1.kind, 'suspect'); // no potions left: she answers like the others
+  assert.equal(g.s.night.tasks.P1.kind, 'sleep'); // no potions left: she answers like the others
   g = call(table(['wolf', 'witch', 'guard', V, V, V]), 'wolf');
   pick(g, 'P0', 'P3'); call(g, 'guard'); pick(g, 'P2', 'P3'); call(g, 'witch');
   assert.deepEqual(g.viewFor('P1').task.prey, []); // the guard was enough
@@ -414,7 +443,7 @@ test('witch: sees the prey, heals once, poisons once, one potion a night', () =>
 /** Ends the night answering the compulsory questions. */
 function endNightQuietly(g) {
   while (g.s.phase === 'night') {
-    if (!g.s.night.rest && g.s.night.calls[g.s.night.call] === 'village') for (const x of g.alive) { const t = g.s.night.tasks[x.id]; if (t.must) pick(g, x.id, t.targets[0]); }
+    if (!g.s.night.rest && g.s.night.calls[g.s.night.call] === 'village') for (const x of g.alive) pick(g, x.id, g.taskNow(x.id).targets[0]);
     g.next(true);
   }
 }
@@ -460,7 +489,7 @@ test('prince, tanner and apprentice', () => {
   night(g, ['P1']);
   assert.notEqual(g.s.phase, 'end');
   g = table(['wolf', 'seer', 'apprentice', V, V, V, V]);
-  assert.equal(g.s.night.tasks.P2.kind, 'suspect');
+  assert.equal(g.s.night.tasks.P2.kind, 'sleep');
   night(g, ['P1']); untilVote(g); g.next(true); g.next(true);
   assert.deepEqual([g.p('P2').role, g.s.night.tasks.P2.kind, news(g, 'P2')], ['seer', 'see', ['promoted']]);
 });
